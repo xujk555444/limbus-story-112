@@ -19,6 +19,17 @@ small{display:block;color:#bcb8af;font-size:0.9rem;margin-top:12px}footer{margin
 button{font:inherit;cursor:pointer;width:100%;padding:10px;border:1px solid #846b44;background:#392f20;color:#ffd488;border-radius:9px}details{margin-bottom:14px}summary{padding:6px 0}details p{margin:8px 0}
 </style>
 </head><body><main>
+<section id="schedule" hidden>
+<header><mark>GitHub</mark><span>仅限仓库所有者</span></header>
+<h1>启用<b>自动更新</b></h1>
+<p>用仓库所有者账号登录 GitHub。下方按钮会预填工作流文件，按上海时间每小时第 23 分钟检查社区汉化。仅当上游资源有变化时重新打包。手动运行和主分支提交也会触发构建。</p>
+<a class="go" id="create" href="https://github.com/xujk555444/limbus-story-112/new/main?filename=.github%2Fworkflows%2Fstory.yml&amp;value=name%3A%20Story%20updates%0Aon%3A%0A%20%20schedule%3A%0A%20%20%20%20-%20cron%3A%20%2723%20%2A%20%2A%20%2A%20%2A%27%0A%20%20workflow_dispatch%3A%0A%20%20push%3A%0A%20%20%20%20branches%3A%20%5Bmain%5D%0Apermissions%3A%0A%20%20contents%3A%20read%0Aconcurrency%3A%0A%20%20group%3A%20story-pages%0A%20%20cancel-in-progress%3A%20false%0Ajobs%3A%0A%20%20build%3A%0A%20%20%20%20runs-on%3A%20ubuntu-latest%0A%20%20%20%20timeout-minutes%3A%2010%0A%20%20%20%20outputs%3A%0A%20%20%20%20%20%20ready%3A%20%24%7B%7B%20steps.sync.outputs.changed%20%7D%7D%0A%20%20%20%20steps%3A%0A%20%20%20%20%20%20-%20uses%3A%20actions%2Fcheckout%40v6%0A%20%20%20%20%20%20%20%20with%3A%0A%20%20%20%20%20%20%20%20%20%20persist-credentials%3A%20false%0A%20%20%20%20%20%20-%20id%3A%20sync%0A%20%20%20%20%20%20%20%20run%3A%20python3%20-B%20sync_story.py%0A%20%20%20%20%20%20-%20uses%3A%20actions%2Fupload-pages-artifact%40v4%0A%20%20%20%20%20%20%20%20if%3A%20steps.sync.outputs.changed%20%3D%3D%20%27true%27%0A%20%20%20%20%20%20%20%20with%3A%0A%20%20%20%20%20%20%20%20%20%20path%3A%20_site%0A%20%20publish%3A%0A%20%20%20%20needs%3A%20build%0A%20%20%20%20if%3A%20needs.build.outputs.ready%20%3D%3D%20%27true%27%0A%20%20%20%20runs-on%3A%20ubuntu-latest%0A%20%20%20%20timeout-minutes%3A%2010%0A%20%20%20%20environment%3A%20github-pages%0A%20%20%20%20permissions%3A%0A%20%20%20%20%20%20pages%3A%20write%0A%20%20%20%20%20%20id-token%3A%20write%0A%20%20%20%20steps%3A%0A%20%20%20%20%20%20-%20uses%3A%20actions%2Fdeploy-pages%40v4%0A">在 GitHub 确认工作流</a>
+<p>确认文件路径是 <code>.github/workflows/story.yml</code>，开头是 <code>name: Story updates</code>，点「Commit changes…」并确认提交到 main。如果按钮为灰色，在文件末尾按一次回车。</p>
+<details><summary>若 GitHub 未填入内容，点此复制</summary>
+<button type="button" id="yamlCopy">复制工作流</button>
+<pre id="yaml" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre></details>
+<p><a href="https://github.com/xujk555444/limbus-story-112/actions/workflows/story.yml">查看运行状态</a> · <a href="./">回到安装页</a></p></section>
+<section id="install">
 <header><mark>iOS</mark><span>V2 · 无节点直连 · 免脚本</span></header>
 <h1>边狱巴士 <b>剧情大字版</b></h1>
 <p>手机直接下载预先放大字号的汉化包。对白按长度放大 4% 至 12%，超长句保留原排版。</p>
@@ -33,7 +44,7 @@ button{font:inherit;cursor:pointer;width:100%;padding:10px;border:1px solid #846
 <small>本修改版沿用原版的 Google 登录转发和 IP 优选。仅改动汉化包下载地址和剧情字号。</small>
 <small>若仍无法进入，请停用 V2 并<a href="https://proxy-module.voidfissure.de/shadowrocket-direct">恢复原版直连模块</a>。</small>
 </section><footer>基于 <a href="https://github.com/ghcruise/LimbusCompany-IOS-Localization">ghcruise 的直连模块</a> · <a href="https://github.com/LocalizeLimbusCompany/LocalizeLimbusCompany">都市零协会</a> · <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a></footer>
-</main><script>
+</section></main><script>
 const field = document.getElementById('module');
 document.getElementById('copy').onclick = async function () {
   try {
@@ -44,6 +55,16 @@ document.getElementById('copy').onclick = async function () {
     this.textContent = '请长按选中的地址复制';
   }
 };
+if (location.hash === '#setup') {
+  document.getElementById('install').hidden = true;
+  document.getElementById('schedule').hidden = false;
+  const workflow = new URL(document.getElementById('create').href).searchParams.get('value');
+  document.getElementById('yaml').textContent = workflow;
+  document.getElementById('yamlCopy').onclick = async function () {
+    try { await navigator.clipboard.writeText(workflow); this.textContent = '已复制'; }
+    catch { this.textContent = '请长按下方内容复制'; }
+  };
+}
 if (location.hash === '#install') location.href = document.querySelector('.go').href;
 </script>
 </body></html>
