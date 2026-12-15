@@ -1,11 +1,12 @@
 #!name=边狱巴士 · 剧情大字 V2（免脚本直连）
-#!desc=剧情大字 112% · 基于 ghcruise 原版直连模块，汉化来自都市零协会。只启用本模块。
-# https://github.com/ghcruise/LimbusCompany-IOS-Localization
-# https://github.com/LocalizeLimbusCompany/LocalizeLimbusCompany
-# Story text sizing and repack · CC BY-NC-SA 4.0 https://creativecommons.org/licenses/by-nc-sa/4.0/
+#!desc=V2.1 · 下载站直连修复 · 剧情大字 112%。仅启用本模块。
 
 #!arguments=cloudfront_ip:1.cloudfront.182682.xyz,cloudflare_ip:saas.sin.fan
 #!arguments-desc= cloudfront_ip:Amazon Cloudfront优选IP/域名, cloudflare_ip:Cloudflare优选IP/域名
+
+# https://github.com/ghcruise/LimbusCompany-IOS-Localization
+# https://github.com/LocalizeLimbusCompany/LocalizeLimbusCompany
+# Story text sizing and repack · CC BY-NC-SA 4.0 https://creativecommons.org/licenses/by-nc-sa/4.0/
 
 [Host]
 securetoken.googleapis.com = {{{cloudflare_ip}}}
@@ -16,6 +17,7 @@ limbus-download.voidfissure.de = saas.sin.fan
 *.limbuscompanycdn.org = {{{cloudflare_ip}}}
 
 [Rule]
+DOMAIN,xujk555444.github.io,DIRECT
 DOMAIN,securetoken.googleapis.com,DIRECT
 DOMAIN,firebaselogging-pa.googleapis.com,DIRECT
 DOMAIN,limbus-download.voidfissure.de,DIRECT
@@ -26,9 +28,9 @@ DOMAIN-SUFFIX,unity3d.com,DIRECT
 [URL Rewrite]
 ^https?://(securetoken\.googleapis\.com|firebaselogging-pa\.googleapis\.com)(.*)$ https://googleapis.voidfissure.de/proxy/$1$2 HEADER
 
-^https?://.*localize_jp.zip$ https://xujk555444.github.io/limbus-story-112/download/localize_jp.zip 302
+^https?://[^/]+\.limbuscompanycdn\.org/.*localize_jp\.zip(\?.*)?$ https://xujk555444.github.io/limbus-story-112/download/localize_jp.zip 302
 
-^https://downloadcommon\.limbuscompanycdn\.org/.*LocalizePatchInfo\.json$ https://xujk555444.github.io/limbus-story-112/download/manifest.json 302
+^https://downloadcommon\.limbuscompanycdn\.org/.*LocalizePatchInfo\.json(\?.*)?$ https://xujk555444.github.io/limbus-story-112/download/manifest.json 302
 
 [MITM]
 hostname = %APPEND% *.limbuscompanycdn.org, securetoken.googleapis.com, firebaselogging-pa.googleapis.com
