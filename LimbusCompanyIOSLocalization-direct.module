@@ -30,8 +30,8 @@ DOMAIN-SUFFIX,unity3d.com,DIRECT
 ^https://downloadcommon\.limbuscompanycdn\.org/.*LocalizePatchInfo\.json$ https://limbus-download.voidfissure.de/download/manifest.json 302
 
 [Script]
-LimbusStoryIndex = type=http-response,pattern=^https://limbus-download\.voidfissure\.de/download/manifest\.json(?:\?.*)?$,requires-body=true,max-size=4194304,engine=webview,timeout=30,script-path=https://cdn.jsdelivr.net/gh/xujk555444/limbus-story-112@fcc34e7/LimbusStory.js
-LimbusStoryArchive = type=http-response,pattern=^https://limbus-download\.voidfissure\.de/download/localize_jp\.zip(?:\?.*)?$,requires-body=true,binary-body-mode=true,max-size=16777216,engine=webview,timeout=60,script-path=https://cdn.jsdelivr.net/gh/xujk555444/limbus-story-112@fcc34e7/LimbusStory.js
+LimbusStoryIndex = type=http-response,pattern=^https://limbus-download\.voidfissure\.de/download/manifest\.json(?:\?.*)?$,requires-body=true,max-size=4194304,engine=webview,timeout=30,script-path=https://xujk555444.github.io/limbus-story-112/LimbusStory.js
+LimbusStoryArchive = type=http-response,pattern=^https://limbus-download\.voidfissure\.de/download/localize_jp\.zip(?:\?.*)?$,requires-body=true,binary-body-mode=true,max-size=16777216,engine=webview,timeout=60,script-path=https://xujk555444.github.io/limbus-story-112/LimbusStory.js
 
 [MITM]
 hostname = %APPEND% *.limbuscompanycdn.org, securetoken.googleapis.com, firebaselogging-pa.googleapis.com, limbus-download.voidfissure.de
