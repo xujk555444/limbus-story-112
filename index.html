@@ -2,7 +2,8 @@
 <html lang="zh-CN"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow">
-<title>边狱巴士 · 剧情大字版</title>
+<title>边狱巴士 · 剧情大字 V2</title>
+<meta name="story-source" content="2f11d7618f51f8f93735f229">
 <style>
 *{box-sizing:border-box}body{margin:0;background:#161718;color:#faf5e9;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",system-ui,sans-serif;line-height:1.65}
 main{max-width:504px;margin:0 auto;padding:max(24px,env(safe-area-inset-top)) 20px 36px}
@@ -18,23 +19,19 @@ small{display:block;color:#bcb8af;font-size:0.9rem;margin-top:12px}footer{margin
 button{font:inherit;cursor:pointer;width:100%;padding:10px;border:1px solid #846b44;background:#392f20;color:#ffd488;border-radius:9px}details{margin-bottom:14px}summary{padding:6px 0}details p{margin:8px 0}
 </style>
 </head><body><main>
-<header><mark>iOS</mark><span>Shadowrocket · 无节点直连</span></header>
+<header><mark>iOS</mark><span>V2 · 无节点直连 · 免脚本</span></header>
 <h1>边狱巴士 <b>剧情大字版</b></h1>
-<p>社区汉化自动更新。按对白长度放大 4% 至 12%，保留超长句和特殊排版的原字号。</p>
-<a class="go" href="shadowrocket://install?module=https%3A%2F%2Fxujk555444.github.io%2Flimbus-story-112%2FLimbusCompanyIOSLocalization-direct.module"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.8" aria-hidden="true"><path d="M8 16c-3-2 2-12 13-13 0 11-10 16-13 13Z"/><path d="m10 9-4 .5L3 13l5 .3M15 14l-.5 4-3.5 3-.3-5M6 17l-3 4 4-2"/><circle cx="15.5" cy="8.5" r="1.7"/></svg>用 Shadowrocket 安装</a>
+<p>手机直接下载预先放大字号的汉化包。对白按长度放大 4% 至 12%，超长句保留原排版。</p>
+<a class="go" href="shadowrocket://install?module=https%3A%2F%2Fxujk555444.github.io%2Flimbus-story-112%2FLimbusStory-Direct-v2.module"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.8" aria-hidden="true"><path d="M8 16c-3-2 2-12 13-13 0 11-10 16-13 13Z"/><path d="m10 9-4 .5L3 13l5 .3M15 14l-.5 4-3.5 3-.3-5M6 17l-3 4 4-2"/><circle cx="15.5" cy="8.5" r="1.7"/></svg>用 Shadowrocket 安装</a>
 <small>用 iPhone 的 Safari 打开，若未自动跳转，请点上方按钮。</small>
 <section class="guide"><h2>安装时请确认</h2>
-<ol><li>允许打开小火箭。若提示同名模块已存在，选择覆盖。若旧版仍在，只启用描述中有「剧情大字 112%」的一份。</li>
-<li>在「配置」中点当前配置旁的 ⓘ，核对「脚本 URL」里的 LimbusStory.js 已打勾。如未下载，点「使用配置」重新获取。</li>
-<li>沿用原版的 HTTPS 解密设置，打开小火箭。完全退出后重开游戏，选择日语，到「剧院」查看对白。</li></ol>
+<ol><li>在「配置 → 模块」里停用旧大字版和原版汉化模块，只启用「边狱巴士 · 剧情大字 V2（免脚本直连）」。</li>
+<li>点当前配置，选择「使用配置」，再重连小火箭。保留原有的 HTTPS 解密设置。此版无需下载脚本。</li>
+<li>完全退出游戏后重开，语言选日语。等资源更新结束后，到「剧院」回看剧情。</li></ol>
 <details><summary>无法唤起小火箭？手动添加模块</summary><p>长按复制下方完整地址，打开小火箭「配置 → 模块 → ＋」粘贴下载。</p>
-<input id="module" type="text" aria-label="模块下载地址" readonly value="https://xujk555444.github.io/limbus-story-112/LimbusCompanyIOSLocalization-direct.module"><button type="button" id="copy" aria-live="polite">复制模块地址</button></details>
-<details><summary>脚本下载失败？用本地文件安装</summary>
-<p>分别下载下方两个文件。在「文件 → iCloud 云盘 → Shadowrocket」中，把模块放进 Modules，脚本放进 Script。如果出现同名文件，先保留旧文件的备份。回小火箭只启用本地版。</p>
-<p><a id="local" href="#" download="LimbusCompanyIOSLocalization-direct.module">下载本地模块</a>　<a href="./LimbusStory.js" download="LimbusStory.js">下载脚本</a></p>
-<small id="fallback" role="status">本地脚本仍会随游戏处理新的汉化文本。</small>
-</details>
-<small>本修改版沿用原版的 Google 登录转发、IP 优选和汉化下载地址。新剧情包首次更新可能先显示原字号，收到完整包后下次启动再放大。</small>
+<input id="module" type="text" aria-label="模块下载地址" readonly value="https://xujk555444.github.io/limbus-story-112/LimbusStory-Direct-v2.module"><button type="button" id="copy" aria-live="polite">复制模块地址</button></details>
+<small>本修改版沿用原版的 Google 登录转发和 IP 优选。仅改动汉化包下载地址和剧情字号。</small>
+<small>若仍无法进入，请停用 V2 并<a href="https://proxy-module.voidfissure.de/shadowrocket-direct">恢复原版直连模块</a>。</small>
 </section><footer>基于 <a href="https://github.com/ghcruise/LimbusCompany-IOS-Localization">ghcruise 的直连模块</a> · <a href="https://github.com/LocalizeLimbusCompany/LocalizeLimbusCompany">都市零协会</a> · <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a></footer>
 </main><script>
 const field = document.getElementById('module');
@@ -47,29 +44,6 @@ document.getElementById('copy').onclick = async function () {
     this.textContent = '请长按选中的地址复制';
   }
 };
-const local = document.getElementById('local');
-async function prepareFile() {
-  if (local.protocol === 'blob:') return;
-  try {
-    const res = await fetch('./LimbusCompanyIOSLocalization-direct.module');
-    if (!res.ok) throw Error();
-    const src = await res.text();
-    const path = 'script-path=https://xujk555444.github.io/limbus-story-112/LimbusStory.js';
-    if (!src.startsWith('#!name=') || src.split(path).length !== 3) throw Error();
-    const offline = src.replaceAll(path, 'script-path=LimbusStory.js');
-    local.href = URL.createObjectURL(new Blob([offline], {type:'application/octet-stream'}));
-  } catch {
-    document.getElementById('fallback').textContent = '暂时无法下载。请刷新页面后再试。';
-  }
-}
-local.closest('details').addEventListener('toggle',function () { if (this.open) prepareFile(); });
-local.addEventListener('click',function (event) {
-  if (local.protocol !== 'blob:') {
-    event.preventDefault();
-    document.getElementById('fallback').textContent = '正在准备文件，请稍后再点一次下载。';
-    prepareFile();
-  }
-});
 if (location.hash === '#install') location.href = document.querySelector('.go').href;
 </script>
 </body></html>

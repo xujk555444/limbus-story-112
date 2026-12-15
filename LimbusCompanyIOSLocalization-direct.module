@@ -1,7 +1,8 @@
-#!name=[直连汉化模块]LimbusCompany IOS Localization
-#!desc=[CN无节点直连+IP优选]边狱巴士ios汉化模块 by ghcruise · 剧情大字 112%（修改版）
-# Source: https://github.com/ghcruise/LimbusCompany-IOS-Localization
-# Story font adaptation under CC BY-NC-SA 4.0 · https://creativecommons.org/licenses/by-nc-sa/4.0/
+#!name=边狱巴士 · 剧情大字 V2（免脚本直连）
+#!desc=剧情大字 112% · 基于 ghcruise 原版直连模块，汉化来自都市零协会。只启用本模块。
+# https://github.com/ghcruise/LimbusCompany-IOS-Localization
+# https://github.com/LocalizeLimbusCompany/LocalizeLimbusCompany
+# Story text sizing and repack · CC BY-NC-SA 4.0 https://creativecommons.org/licenses/by-nc-sa/4.0/
 
 #!arguments=cloudfront_ip:1.cloudfront.182682.xyz,cloudflare_ip:saas.sin.fan
 #!arguments-desc= cloudfront_ip:Amazon Cloudfront优选IP/域名, cloudflare_ip:Cloudflare优选IP/域名
@@ -25,13 +26,9 @@ DOMAIN-SUFFIX,unity3d.com,DIRECT
 [URL Rewrite]
 ^https?://(securetoken\.googleapis\.com|firebaselogging-pa\.googleapis\.com)(.*)$ https://googleapis.voidfissure.de/proxy/$1$2 HEADER
 
-^https?://(?!limbus-download\.voidfissure\.de/).*localize_jp\.zip$ https://limbus-download.voidfissure.de/download/localize_jp.zip 302
+^https?://.*localize_jp.zip$ https://xujk555444.github.io/limbus-story-112/download/localize_jp.zip 302
 
-^https://downloadcommon\.limbuscompanycdn\.org/.*LocalizePatchInfo\.json$ https://limbus-download.voidfissure.de/download/manifest.json 302
-
-[Script]
-LimbusStoryIndex = type=http-response,pattern=^https://limbus-download\.voidfissure\.de/download/manifest\.json(?:\?.*)?$,requires-body=true,max-size=4194304,engine=webview,timeout=30,script-path=https://xujk555444.github.io/limbus-story-112/LimbusStory.js
-LimbusStoryArchive = type=http-response,pattern=^https://limbus-download\.voidfissure\.de/download/localize_jp\.zip(?:\?.*)?$,requires-body=true,binary-body-mode=true,max-size=16777216,engine=webview,timeout=60,script-path=https://xujk555444.github.io/limbus-story-112/LimbusStory.js
+^https://downloadcommon\.limbuscompanycdn\.org/.*LocalizePatchInfo\.json$ https://xujk555444.github.io/limbus-story-112/download/manifest.json 302
 
 [MITM]
-hostname = %APPEND% *.limbuscompanycdn.org, securetoken.googleapis.com, firebaselogging-pa.googleapis.com, limbus-download.voidfissure.de
+hostname = %APPEND% *.limbuscompanycdn.org, securetoken.googleapis.com, firebaselogging-pa.googleapis.com
