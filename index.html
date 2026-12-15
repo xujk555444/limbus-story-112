@@ -30,11 +30,11 @@ button{font:inherit;cursor:pointer;width:100%;padding:10px;border:1px solid #846
 <pre id="yaml" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre></details>
 <p><a href="https://github.com/xujk555444/limbus-story-112/actions/workflows/story.yml">查看运行状态</a> · <a href="./">回到安装页</a></p></section>
 <section id="install">
-<header><mark>iOS</mark><span>V2 · 无节点直连 · 免脚本</span></header>
+<header><mark>iOS</mark><span>V2.1 · 无节点直连 · 免脚本</span></header>
 <h1>边狱巴士 <b>剧情大字版</b></h1>
 <small>V2.1 · 已安装 V2 的用户只需更新原模块。确认描述以「V2.1」开头，再重新应用配置。</small>
 <p>手机直接下载预先放大字号的汉化包。对白按长度放大 4% 至 12%，超长句保留原排版。</p>
-<a class="go" href="shadowrocket://install?module=https%3A%2F%2Fxujk555444.github.io%2Flimbus-story-112%2FLimbusStory-Direct-v2.module"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.8" aria-hidden="true"><path d="M8 16c-3-2 2-12 13-13 0 11-10 16-13 13Z"/><path d="m10 9-4 .5L3 13l5 .3M15 14l-.5 4-3.5 3-.3-5M6 17l-3 4 4-2"/><circle cx="15.5" cy="8.5" r="1.7"/></svg>用 Shadowrocket 安装</a>
+<a class="go" id="open-shadowrocket" href="shadowrocket://install?module=https%3A%2F%2Fxujk555444.github.io%2Flimbus-story-112%2FLimbusStory-Direct-v2.module"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.8" aria-hidden="true"><path d="M8 16c-3-2 2-12 13-13 0 11-10 16-13 13Z"/><path d="m10 9-4 .5L3 13l5 .3M15 14l-.5 4-3.5 3-.3-5M6 17l-3 4 4-2"/><circle cx="15.5" cy="8.5" r="1.7"/></svg>用 Shadowrocket 安装</a>
 <small>用 iPhone 的 Safari 打开，若未自动跳转，请点上方按钮。</small>
 <section class="guide"><h2>安装时请确认</h2>
 <ol><li>在「配置 → 模块」里停用旧大字版和原版汉化模块，只启用「边狱巴士 · 剧情大字 V2（免脚本直连）」。</li>
@@ -66,6 +66,16 @@ if (location.hash === '#setup') {
     catch { this.textContent = '请长按下方内容复制'; }
   };
 }
-if (location.hash === '#install') location.href = document.querySelector('.go').href;
+function openShadowrocket() {
+  const link = document.getElementById('open-shadowrocket');
+  if (link && link.protocol === 'shadowrocket:') location.href = link.href;
+}
+if (location.hash === '#install' ||
+    (!location.hash && new URLSearchParams(location.search).get('install') === '1')) {
+  openShadowrocket();
+}
+window.addEventListener('hashchange', () => {
+  if (location.hash === '#install') openShadowrocket();
+});
 </script>
 </body></html>
