@@ -2,6 +2,7 @@
 import hashlib
 import io
 import json
+import subprocess
 from pathlib import Path
 import tempfile
 import unittest
@@ -12,6 +13,23 @@ import stable_story as stable
 import sync_story as sync
 from test_quality_story import write_pack, STORY, data
 from verify_story import fingerprints
+
+
+class DraftAPITests(unittest.TestCase):
+    @patch.dict("os.environ", GITHUB_REPOSITORY="local/test")
+    @patch("stable_story.time.sleep")
+    @patch("stable_story.subprocess.run")
+    def test_retry_reads_but_never_replay_writes(self, run, sleep):
+        timeout = subprocess.TimeoutExpired("gh", 100)
+        run.side_effect = [timeout, subprocess.CalledProcessError(1, "gh"),
+                           subprocess.CompletedProcess("gh", 0, stdout=b"[]")]
+        self.assertEqual(stable.api(""), [])
+        self.assertEqual([call.args[0] for call in sleep.call_args_list], [3, 6])
+        run.reset_mock()
+        run.side_effect = timeout
+        with self.assertRaises(subprocess.TimeoutExpired):
+            stable.api("", "POST", {"draft": True})
+        self.assertEqual(run.call_count, 1)
 
 
 class Lifecycle(unittest.TestCase):
@@ -154,6 +172,23 @@ class Lifecycle(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "digest"):
             self.run_mode("restore-1")
         self.assertIsNone(self.state["pending"])
+
+    def test_same_release_with_different_comparison_does_not_evict_another_version(self):
+        self.deploy("push")
+        self.release(2)
+        self.deploy()
+        self.release(3)
+        self.deploy()
+        self.deploy("restore-3")
+        actual_stage = sync.stage
+        def changed_report(*args):
+            result = actual_stage(*args)
+            result["audit"]["added"] = [STORY]
+            return result
+        with patch("pipeline.stage", side_effect=changed_report):
+            self.deploy("sync")
+        self.assertEqual([s["version"] for s in self.state["stable"]], ["v3", "v1", "v2"])
+        self.assertEqual(len(self.blobs), 3)
 
     def test_bad_upstream_never_reaches_pending(self):
         self.deploy("push")

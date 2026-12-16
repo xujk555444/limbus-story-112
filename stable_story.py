@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import re
 import subprocess
+import time
 from urllib.request import Request, urlopen
 from zipfile import ZipFile, ZipInfo
 
@@ -58,9 +59,16 @@ def api(path, method="GET", payload=None, binary=False):
         args += ["--input", "-"]
     if binary:
         args += ["-H", "Accept: application/octet-stream"]
-    raw = subprocess.run(args, input=None if payload is None else json.dumps(payload).encode(),
-                         stdout=subprocess.PIPE, check=True, timeout=100).stdout
-    return raw if binary or not raw else json.loads(raw)
+    for attempt in range(3):
+        try:
+            raw = subprocess.run(args, input=None if payload is None else json.dumps(payload).encode(),
+                                 stdout=subprocess.PIPE, check=True, timeout=100).stdout
+            return raw if binary or not raw else json.loads(raw)
+        except (subprocess.CalledProcessError, subprocess.TimeoutExpired, json.JSONDecodeError):
+            # Never replay a write when GitHub may already have applied it.
+            if method != "GET" or attempt == 2:
+                raise
+            time.sleep(3 * (attempt + 1))
 
 
 @dataclass
@@ -131,6 +139,8 @@ class Vault:
     def promote(self, date):
         pending = self.state["pending"]
         record = {k: v for k, v in pending.items() if k != "hold"}
-        older = [s for s in self.state["stable"] if s["key"] != record["key"]]
+        # Restoring and resuming can change the report's comparison baseline
+        # without changing the release. Keep one slot per upstream fingerprint.
+        older = [s for s in self.state["stable"] if s["source"] != record["source"]]
         self.save(stable=[record, *older[:2]], checked=date, held=pending["hold"], pending=None)
         self.prune()
