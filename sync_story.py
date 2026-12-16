@@ -1,15 +1,16 @@
 """Check the public upstream release and stage a verified, self-contained Pages site."""
 import hashlib
 import json
-import os
 from pathlib import Path
 import re
 import shutil
-import subprocess
-import sys
 import tempfile
 import time
 from urllib.request import Request, urlopen
+
+import build_story
+from quality_story import audit
+from verify_story import fingerprints
 
 ROOT = Path(__file__).resolve().parent
 PROJECT = "ghcruise/LimbusCompany-IOS-Localization"
@@ -49,18 +50,15 @@ def latest():
             raise ValueError(f"Unverified upstream asset: {name}")
         digests.append(bytes.fromhex(item["digest"][7:]))
     stamp = hashlib.sha256(b"".join(digests)).hexdigest()[:24]
-    return assets, f'<meta name="story-source" content="{stamp}">'
+    version = info.get("name") or info["tag_name"]
+    if not re.fullmatch(r"[A-Za-z0-9._+ -]{1,100}", version):
+        version = stamp
+    return assets, stamp, version
 
 
-def sync(site, scheduled):
-    assets, marker = latest()
-    if scheduled:
-        current = fetch(SITE + "index.html", 1 << 20).decode("utf-8")
-        if marker in current:
-            print("Release unchanged. No packaging or deployment needed.")
-            return False
-        if len(MARKER.findall(current)) != 1:
-            raise ValueError("Cannot verify the current deployment")
+def stage(site, release, previous=None):
+    assets, stamp, version = release
+    marker = f'<meta name="story-source" content="{stamp}">'
     template = (ROOT / "index.html").read_text(encoding="utf-8")
     if len(MARKER.findall(template)) != 1:
         raise ValueError("Missing release marker")
@@ -72,15 +70,20 @@ def sync(site, scheduled):
             if len(content) != asset["size"] or "sha256:" + hashlib.sha256(content).hexdigest() != asset["digest"]:
                 raise ValueError(f"Invalid release asset: {name}")
             (Path(tmp) / name).write_bytes(content)
-        subprocess.run([sys.executable, "-B", str(ROOT / "build_story.py"), tmp, str(site / "download")], check=True)
+        return build_site(Path(tmp), site, marker, version, stamp, template, previous)
+
+
+def build_site(source, site, marker, version, stamp, template, previous):
+    target = site / "download"
+    target.mkdir()
+    build_story.build(source, target)
+    quality = audit(source, target, previous)
+    # Freeze V2.1's launch snapshot when rebuilding that exact upstream release.
+    if marker in template:
+        for filename in LIMITS:
+            if (target / filename).read_bytes() != (ROOT / "download" / filename).read_bytes():
+                raise ValueError(f"V2.1 baseline mismatch: {filename}")
     for name in ("LimbusStory-Direct-v2.module", "LimbusCompanyIOSLocalization-direct.module"):
         shutil.copyfile(ROOT / name, site / name)
-    (site / "index.html").write_text(MARKER.sub(marker, template), encoding="utf-8")
-    return True
-
-
-if __name__ == "__main__":
-    changed = sync(ROOT / "_site", os.environ.get("GITHUB_EVENT_NAME") == "schedule")
-    if os.environ.get("GITHUB_OUTPUT"):
-        with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as stream:
-            print("changed=" + str(changed).lower(), file=stream)
+    (site / "index.html").write_bytes(MARKER.sub(marker, template).encode("utf-8"))
+    return {"audit": quality, "files": fingerprints(site), "source": stamp, "version": version}

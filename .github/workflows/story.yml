@@ -3,25 +3,40 @@ on:
   schedule:
     - cron: '23 * * * *'
   workflow_dispatch:
+    inputs:
+      mode:
+        description: "sync 更新并解除锁定，check 巡检，restore 按摘要编号恢复并锁定"
+        type: choice
+        default: sync
+        options: [sync, check, restore-1, restore-2, restore-3]
   push:
     branches: [main]
-permissions:
-  contents: read
+permissions: {}
 concurrency:
   group: story-pages
   cancel-in-progress: false
 jobs:
   build:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 30
+    permissions:
+      contents: write
     outputs:
       ready: ${{ steps.sync.outputs.changed }}
     steps:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
+      - name: Test release safeguards
+        if: github.event_name != 'schedule'
+        run: python3 -B -m unittest discover -v
       - id: sync
-        run: python3 -B sync_story.py
+        name: Check upstream, audit and prepare verified resources
+        env:
+          GH_TOKEN: ${{ github.token }}
+          STORY_MODE: ${{ inputs.mode }}
+        run: python3 -B pipeline.py
       - uses: actions/upload-pages-artifact@v4
         if: steps.sync.outputs.changed == 'true'
         with:
@@ -30,10 +45,18 @@ jobs:
     needs: build
     if: needs.build.outputs.ready == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 30
     environment: github-pages
     permissions:
+      contents: write
       pages: write
       id-token: write
     steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
       - uses: actions/deploy-pages@v4
+      - name: Verify live Pages files and promote backup
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -B pipeline.py finish

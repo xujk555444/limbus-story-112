@@ -1,0 +1,171 @@
+"""V2.2 workflow entry point. Only an acknowledged Pages readback can promote a backup."""
+from datetime import datetime, timedelta, timezone
+import hashlib
+import os
+from pathlib import Path
+import sys
+import tempfile
+
+from build_story import require
+from quality_story import summary
+from stable_story import Vault, pack
+from sync_story import SITE, latest, stage, fetch
+from verify_story import verify
+
+
+def today():
+    return datetime.now(timezone(timedelta(hours=8))).date().isoformat()
+
+
+def note(message):
+    print(message, flush=True)
+    if os.environ.get("GITHUB_STEP_SUMMARY"):
+        with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as stream:
+            print(message, file=stream)
+            print(file=stream)
+
+
+def show(report):
+    quality = report["audit"]
+    note(f"上游版本 **{report['version']}** · 来源标识 `{report['source']}`")
+    note(summary(quality))
+    for warning in quality["warnings"]:
+        print("::warning::" + warning)
+
+
+def describe(vault):
+    stable = vault.state["stable"]
+    note(f"已验证备份 {len(stable)}/3 · 最近完整回读 {vault.state['checked'] or '待核验'}（北京时间）")
+    for i, item in enumerate(stable, 1):
+        note(f"- restore-{i}　{item['version']}　{item['coverage']:.2f}%　`{item['key'][8:20]}`")
+    if vault.state.get("held"):
+        note("已锁定恢复的版本。手动运行 sync 可恢复跟随上游。")
+
+
+def read_report(vault, item):
+    with tempfile.TemporaryDirectory() as tmp:
+        return vault.read(item, Path(tmp))
+
+
+def promote(vault, attempts):
+    vault.promote(today())
+    note(f"第 {attempts} 次回读通过。已确认线上文件与备份一致。")
+    describe(vault)
+
+
+def finish(vault):
+    pending = vault.state["pending"]
+    require(pending, "No pending deployment")
+    report = read_report(vault, pending)
+    show(report)
+    promote(vault, verify(SITE, report["files"]))
+
+
+def queue(vault, site, report):
+    show(report)
+    key = vault.upload(pack(site, report))
+    item = {"key": key, "version": report["version"], "source": report["source"],
+            "index": report["files"]["index.html"]["sha256"],
+            "coverage": report["audit"]["coverage"], "hold": False}
+    # Prove the draft can be downloaded and restored before letting Pages change.
+    require(read_report(vault, item) == report, "Backup round trip mismatch")
+    vault.save(pending=item)
+    note("候选包已回读并逐文件校验，等待 Pages 部署及线上核验。")
+    return True
+
+
+def prepare(vault, site, mode):
+    stable = vault.state["stable"]
+    active = stable[0] if stable else None
+    pending = vault.state["pending"]
+    if mode.startswith("restore-"):
+        require(mode in ("restore-1", "restore-2", "restore-3"), "Invalid restore slot")
+        slot = int(mode[-1])
+        require(slot <= len(stable), "Selected backup slot is empty")
+        record = stable[slot - 1]
+        report = vault.read(record, site)
+        show(report)
+        vault.save(pending={**record, "hold": True})
+        note(f"准备恢复第 {slot} 份已验证备份，成功后锁定版本。")
+        return True
+
+    require(mode in ("schedule", "push", "sync", "check"), "Invalid workflow mode")
+    if pending and mode in ("schedule", "check"):
+        note("上一次发布尚未确认，优先复核同一候选包。")
+        report = vault.read(pending, site)
+        show(report)
+        try:
+            attempts = verify(SITE, report["files"], delays=() if mode == "schedule" else (30, 90, 180))
+        except RuntimeError:
+            if mode == "check":
+                raise
+            note("::warning::上次发布仍未通过，重新部署已核验的同一候选包。")
+            return True
+        promote(vault, attempts)
+        return False
+
+    held = bool(vault.state.get("held")) and mode != "sync"
+    release = None
+    if mode == "schedule" and not held:
+        try:
+            release = latest()
+        except OSError:
+            if not active or vault.state["checked"] == today():
+                raise
+            note("::warning::上游连接失败，本次仍将执行独立巡检。")
+    # A new deployment gets its own full check. A stale copy of the old site
+    # must not prevent a new upstream release from repairing it.
+    unchanged = active and release and release[1] == active["source"]
+    if mode == "check" or (active and (held or unchanged or (mode == "schedule" and not release))):
+        require(active, "No stable backup to verify")
+        if mode == "check" or vault.state["checked"] != today():
+            # No successful receipt on error, even if a manual check failed earlier today.
+            vault.save(checked="")
+            report = read_report(vault, active)
+            show(report)
+            attempts = verify(SITE, report["files"])
+            vault.save(checked=today())
+            vault.prune()
+            note(f"完整巡检通过，回读 {attempts} 次。")
+        if mode == "check" or held:
+            describe(vault)
+            return False
+
+    release = release or latest()
+    if active and mode == "schedule" and release[1] == active["source"]:
+        index = fetch(SITE + "index.html", 1 << 20)
+        require(hashlib.sha256(index).hexdigest() == active["index"], "Unexpected live index")
+        note(f"上游 {release[2]} 未变化，跳过构建与部署。")
+        describe(vault)
+        return False
+
+    prior = read_report(vault, active) if active else None
+    report = stage(site, release, prior["audit"] if prior else None)
+    if prior and prior["files"] == report["files"]:
+        # A manual redeploy of identical resources should not rotate out a real backup.
+        show(report)
+        vault.save(pending={**active, "hold": False})
+        return True
+    return queue(vault, site, report)
+
+
+def main():
+    note("## 剧情大字后台 V2.2")
+    try:
+        vault = Vault.open()
+        if sys.argv[1:] == ["finish"]:
+            finish(vault)
+            return
+        event = os.environ["GITHUB_EVENT_NAME"]
+        mode = (os.environ.get("STORY_MODE") or "sync") if event == "workflow_dispatch" else event
+        note(f"本次任务为 {mode}。")
+        changed = prepare(vault, Path("_site"), mode)
+        with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+            print(f"changed={str(changed).lower()}", file=output)
+    except Exception as exc:
+        note(f"**本次任务未通过**，请查看最后一个失败步骤。错误类型为 {type(exc).__name__}。")
+        raise
+
+
+if __name__ == "__main__":
+    main()
