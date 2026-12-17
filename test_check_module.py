@@ -96,6 +96,8 @@ class ModuleChecks(unittest.TestCase):
     @patch("sys.argv", ["pipeline.py"])
     @patch("pipeline.subprocess.Popen")
     def test_stalled_monitor_cannot_mask_release_error_or_block_success(self, popen):
+        # Simulated workflow commands must never annotate an actual Actions run.
+        output = self.enterContext(redirect_stdout(StringIO()))
         process = popen.return_value
         process.wait.side_effect = [subprocess.TimeoutExpired("monitor", 22), -1]
         with patch("pipeline.main", side_effect=ValueError("release failed")):
@@ -106,3 +108,4 @@ class ModuleChecks(unittest.TestCase):
         with patch("pipeline.main") as prepare:
             pipeline.run()
             prepare.assert_called_once()
+        self.assertEqual(output.getvalue().count("::warning::"), 2)
