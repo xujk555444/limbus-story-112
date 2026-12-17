@@ -3,6 +3,7 @@ from datetime import datetime, timedelta, timezone
 import hashlib
 import os
 from pathlib import Path
+import subprocess
 import sys
 import tempfile
 
@@ -167,5 +168,32 @@ def main():
         raise
 
 
+def run():
+    # Run once during preparation, even on a no-op schedule. Keep the release
+    # token out of the monitor and never make publication depend on its result.
+    if sys.argv[1:] == ["finish"]:
+        return main()
+    try:
+        # Windows needs SYSTEMROOT to load its network provider.
+        env = {key: os.environ[key] for key in ("GITHUB_STEP_SUMMARY", "SYSTEMROOT") if key in os.environ}
+        monitor = subprocess.Popen(
+            [sys.executable, "-I", "-B", "-X", "utf8", str(Path(__file__).with_name("check_module.py"))],
+            env=env,
+        )
+    except OSError:
+        print("::warning::未能启动原作者模块检查。")
+        return main()
+    try:
+        main()
+    finally:
+        try:
+            if monitor.wait(timeout=22):
+                print("::warning::原作者模块检查异常退出，未能核实规则。")
+        except subprocess.TimeoutExpired:
+            monitor.kill()
+            monitor.wait()
+            print("::warning::原作者模块检查超时，未能核实规则。")
+
+
 if __name__ == "__main__":
-    main()
+    run()
