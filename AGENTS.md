@@ -15,7 +15,7 @@
 - C 只允许为 `www.googleapis.com` 和 `securetoken.googleapis.com` 选择 Google 自有服务地址。保留应用原域名与 TLS 校验。变更或出现异常时按 [Google 官方方法](https://docs.cloud.google.com/vpc/docs/configure-private-google-access) 比对最新 goog.json，排除 cloud.json 地址，使用原域名及 Google 根证书校验公开接口和响应内容。禁止自动从外部列表替换地址。直连策略命中、TLS 握手、公开接口可达和真实登录分开记录。
 - C 版修改时或当前网络异常时，运行 `python -B -X utf8 check_direct.py`。它只核对模块中选定的单个地址，以公开接口和 TLS 握手验证，不访问账号。网络探测和离线提交检查分开。测试用的四份公开根证书在 `qa/gts-public-roots.pem`，仅在检查进程内使用，禁止加入站点、手机安装包或系统信任库。更新时与 [Google Trust Services](https://pki.goog/repository/) 核对 DER 指纹。
 - 安装参数只接受既定入口。原版 `?install=1`、A 版 `?install=apple`、B 版 `?install=native`、C 版 `?install=compat` 的自动唤起、手动按钮、保存、复制及二维码地址必须各自一致，不允许从用户参数拼接任意模块地址。模块和安装页用同一 Pages 域名，不依赖手机能连接 GitHub Raw。
-- 本地交付的说明和二维码源文件在 `installer/`。修改这些文件或模块后，在仓库内运行 `python -B -X utf8 package_installer.py ..` 同步上级交付目录，复核 ZIP 内外文件与扫码目标。变更安装 URL 时同步更新页面、二维码和说明。
+- 本地交付的说明和二维码源文件在 `installer/`。通用说明首个安装链接和两张通用安装码都应选择已经过原机登录验证的 C 版。修改这些文件或模块后，在仓库内运行 `python -B -X utf8 package_installer.py ..` 同步上级交付目录，复核 ZIP 内外文件与扫码目标。变更安装 URL 时同步更新页面、二维码和说明。
 
 ## 版本与清理
 

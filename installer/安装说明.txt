@@ -1,7 +1,10 @@
 边狱巴士 · iPhone 剧情大字版
-Shadowrocket 无节点直连 · 手机模块 V2.1.1
+Shadowrocket 无节点直连 · 推荐 C 版
 
-旧版 V2.1 请更新到 V2.1.1，移除登录解密与第三方转发。启用小火箭，游戏语言保持日语，启动后等资源检查完成。
+已用 C 版登录成功就保留当前配置，无需重装。第一次使用可用 iPhone 的 Safari 打开一键安装页。
+https://xujk555444.github.io/limbus-story-112/?install=compat
+
+停用旧 A.1 和 V2.1，避免登录转发。C 版只解密游戏资源 CDN，保留 Apple 和 Google 的原域名和证书校验。启用期间所有应用访问 www.googleapis.com 和 securetoken.googleapis.com 都会连接到 Google 服务地址 74.125.140.95。
 
 一、第一次用小火箭汉化
 
@@ -13,19 +16,17 @@ Shadowrocket 无节点直连 · 手机模块 V2.1.1
 
 二、选一种方式导入
 
-推荐用 iPhone 的 Safari 打开安装页，允许唤起小火箭。如果没有自动跳转，点「用 Shadowrocket 安装」。
-https://xujk555444.github.io/limbus-story-112/?install=1
+用上面的一键安装页，允许唤起小火箭。若没有自动跳转，点「用小火箭安装 C 版」。
+从电脑扫码可用「扫码安装.png」打开 C 版安装页，或用「小火箭直达二维码.png」直接调用小火箭安装 C 版。
 
 手动添加：在小火箭「配置 → 模块 → ＋」粘贴这一整行地址并下载。
-https://xujk555444.github.io/limbus-story-112/LimbusStory-Direct-v2.module
+https://xujk555444.github.io/limbus-story-112/LimbusStory-Direct-Compat.module
 
-从电脑扫码：「扫码安装.png」打开安装页。「小火箭直达二维码.png」直接调用小火箭。
-从本地 ZIP 安装：在 iPhone「文件」中解压，把 Modules 内的 LimbusStory-Direct-v2.module 放到「iCloud 云盘 → Shadowrocket → Modules」。ZIP 内只有模块和本说明，游戏仍需联网获取汉化资源。
-已安装旧版 V2 的用户请更新原远程模块，或用新版文件替换本地模块。列表名称仍含 V2，确认描述开头为 V2.1.1。
+从本地安装 C 版时，在 iPhone「文件」中解压「边狱巴士-Apple登录-小火箭直连.zip」，把 Modules 内的 LimbusStory-Direct-Compat.module 放到「iCloud 云盘 → Shadowrocket → Modules」。游戏仍需联网获取汉化资源。
 
 三、导入后完成三步
 
-1. 「配置 → 模块」中只启用「边狱巴士 · 剧情大字 V2（免脚本直连）」，停用其他边狱汉化模块和重写。
+1. 「配置 → 模块」中只启用「边狱巴士 · 剧情大字（Google 直连）」，停用其他边狱汉化模块和重写。
 2. 在首页将「全局路由」设为「配置」。点当前配置，选择「使用配置」，重连小火箭。
 3. 完全退出游戏后重开，语言选「日语」。等资源检查结束，在「剧院」回看已汉化的剧情。普通对白与旁白按长度放大 12%、8% 或 4%，超长句、手动换行、注音和原有字号特效等保持原样。
 
@@ -38,11 +39,16 @@ https://github.com/ghcruise/LimbusCompany-IOS-Localization/releases/latest
 https://github.com/xujk555444/limbus-story-112/actions/workflows/story.yml
 
 登录或下载卡住
-若 Apple 授权后点 START 又要登录，可停用原版，单独试 Google 直连 C 版。它只为 www.googleapis.com 和 securetoken.googleapis.com 选择 Google 服务地址，保留原域名和证书校验。
-https://xujk555444.github.io/limbus-story-112/?install=compat
-先检查第三步的路由、模块和游戏语言，确认当前配置启用了 HTTPS 解密。可用同一网络检查下列两个地址能否完整下载，不需要把语言包导入小火箭。
+若 Apple 授权后点 START 又要登录，先核对第三步的模块和路由。不要在游客号绑定或合并账号。遇到证书错误，请停用模块并重连，不要忽略错误。需要恢复默认 DNS 时，停用 C 并单独启用 B.1。
+https://xujk555444.github.io/limbus-story-112/?install=native
+若能登录但没有汉化，确认当前配置已启用游戏资源 CDN 的 HTTPS 解密。可用同一网络检查下列两个地址能否完整下载，不需要把语言包导入小火箭。
 https://xujk555444.github.io/limbus-story-112/download/manifest.json
 https://xujk555444.github.io/limbus-story-112/download/localize_jp.zip
+
+原 V2 订阅用户
+「边狱公司-剧情大字-Shadowrocket直连.zip」保留 V2 的独立安装方式。使用这个包时，只导入 Modules/LimbusStory-Direct-v2.module。确认描述以 V2.1.1 开头，它使用默认 DNS。远程更新时若仍显示旧 V2.1，请勿启用，改用本说明开头的 C 版。只启用一个汉化模块。
+https://xujk555444.github.io/limbus-story-112/?install=1
+https://xujk555444.github.io/limbus-story-112/LimbusStory-Direct-v2.module
 
 恢复原字号
 停用汉化模块，点「使用配置」，重连小火箭并重开游戏即可恢复原始语言与字号。

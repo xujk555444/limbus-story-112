@@ -116,7 +116,12 @@ class InstallerTests(unittest.TestCase):
     def test_local_zip_uses_current_module_and_guide(self):
         assets = installer.files()
         guide = assets[installer.GUIDE].decode("utf-8")
-        for url in ("?install=1", installer.MODULE, "download/manifest.json", "download/localize_jp.zip"):
+        first_link = next(line for line in guide.splitlines() if line.startswith("https://"))
+        self.assertEqual(first_link, sync_story.SITE + "?install=compat")
+        self.assertEqual(assets["小火箭直达二维码.png"],
+                         (dev.ROOT / "installer" / "直连C-扫码导入.png").read_bytes())
+        for url in (installer.COMPAT_PROFILE, "?install=1", installer.MODULE,
+                    "download/manifest.json", "download/localize_jp.zip"):
             self.assertIn(sync_story.SITE + url, guide.splitlines())
         with ZipFile(BytesIO(assets[installer.PACKAGE])) as archive:
             path = "Modules/" + installer.MODULE
