@@ -1,12 +1,15 @@
 """Offline checks for the original author's Shadowrocket rule monitor."""
 from contextlib import redirect_stdout
+from ipaddress import IPv4Address
 from io import StringIO
 from pathlib import Path
+import ssl
 import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch
 
+import check_direct
 import check_module as monitor
 import pipeline
 
@@ -22,6 +25,34 @@ DOMAIN-SUFFIX,example,PROXY
 [MITM]
 hostname = %APPEND% a.example
 """
+
+
+class DirectChecks(unittest.TestCase):
+    def test_public_route_rejects_wildcards_split_destinations_and_customer_ranges(self):
+        address = IPv4Address("74.125.140.95")
+        raw = Path(check_direct.__file__).with_name(check_direct.COMPAT_PROFILE).read_bytes()
+        self.assertEqual(check_direct.route(raw), address)
+        for bad in (raw.replace(b"www.googleapis.com =", b"*.googleapis.com ="),
+                    raw.replace(str(address).encode(), b"127.0.0.1"),
+                    raw.replace(str(address).encode(), b"1.1.1.1", 1)):
+            with self.assertRaises(ValueError):
+                check_direct.route(bad)
+        owned = {"prefixes": [{"ipv4Prefix": "74.125.0.0/16"}]}
+        other = {"prefixes": [{"ipv4Prefix": "192.0.2.0/24"}]}
+        rental = {"prefixes": [{"ipv4Prefix": "74.125.140.0/24"}]}
+        self.assertTrue(check_direct.service_address(address, owned, other))
+        self.assertFalse(check_direct.service_address(address, owned, rental))
+        self.assertFalse(check_direct.service_address(address, other, other))
+        with self.assertRaises(ValueError):
+            check_direct.service_address(address, owned, {"prefixes": []})
+
+    def test_confirmation_uses_only_reviewed_public_roots_and_checks_hostnames(self):
+        ctx = check_direct.google_context()
+        self.assertTrue(ctx.check_hostname)
+        self.assertEqual(ctx.verify_mode, ssl.CERT_REQUIRED)
+        self.assertEqual(len(ctx.get_ca_certs()), 4)
+        with patch("check_direct.GTS", check_direct.GTS | {"unreviewed"}), self.assertRaises(ValueError):
+            check_direct.google_context()
 
 
 class ModuleChecks(unittest.TestCase):

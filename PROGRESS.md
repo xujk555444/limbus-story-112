@@ -116,3 +116,7 @@ Python 3.14.0 配套的 zlib-ng 也能原样重封三份备份。若从上游重
 [C 版](https://xujk555444.github.io/limbus-story-112/?install=compat)沿用 B.1 的 CDN 解密范围。仅 www.googleapis.com 和 securetoken.googleapis.com 指定 Google 地址，保留主机名及 TLS 验证。参考[历史 Google API 域名解析](https://medium.com/google-cloud/stackdriver-resiliency-and-proxies-132602747801)后，按 [Google 发布的服务地址计算方法](https://docs.cloud.google.com/vpc/docs/configure-private-google-access)验证 74.125.140.95 属于 Google 公布的地址段且不属于云客户网段。只信任 Google Trust Services 根证书时，公开 OAuth 密钥和 Firebase 公钥接口返回有效 JSON，刷新域名通过 TLS 验证。未提交登录凭据。网络可达性有地区和时间差异，以原机登录、进度及重开留存为准。
 
 安装页、二维码、复制地址和离线下载覆盖 C。整站扩展到八个文件。离线能逐字节还原五份及七份布局的历史原包。在线恢复沿用已验证的历史语言包与清单，重新搭配当前安装页和模块，避免把已淘汰的认证规则带回线上。
+
+[C 版线上验收](https://github.com/xujk555444/limbus-story-112/actions/runs/50306231358)在 21:36 通过。53 项测试和 90 个样本通过，构建与审计中位耗时分别变化 +0.8% 和 +0.4%，样本体积不变。首次回读 8 份文件及语言包内 2,498 个文件全部一致，3 份备份可用。A.1、B.1 及两个 V2.1 文件仍为该轮之前的内容。WebKit 和 Chromium 预览均验证了 4 个安装入口及手动下载。
+
+网络复验中发现，实时获取 Google 公开根证书的连接可能提前关闭，导致还未测试认证域名就中止。改为随离线测试保留 4 份 Google 公开根证书并核对 SHA-256 指纹，只在检查器内建立临时信任库，未变更操作系统。运行 `python -B -X utf8 check_direct.py` 可复查 Google 公布地址范围、两个域名的证书以及公开密钥接口响应。无需用户登录，不向游戏发送请求。
