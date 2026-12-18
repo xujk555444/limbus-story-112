@@ -20,7 +20,8 @@ class InstallerTests(unittest.TestCase):
     def test_apple_direct_profiles_isolate_authentication_and_game_dns(self):
         original = check_module.rules(check_module.BASELINE.read_bytes())
         relay, = [line for section, line in original if section == "url rewrite" and line.endswith(" HEADER")]
-        accounts = {"appleid.apple.com", "account.apple.com", "idmsa.apple.com", "gsa.apple.com"}
+        accounts = {"appleid.apple.com", "appleid.cdn-apple.com", "account.apple.com",
+                    "idmsa.apple.com", "gsa.apple.com"}
         for variant in ("Apple", "Native"):
             with self.subTest(variant=variant):
                 raw = (dev.ROOT / ("LimbusStory-Direct-" + variant + ".module")).read_bytes()
