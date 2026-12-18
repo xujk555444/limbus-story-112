@@ -1,0 +1,18 @@
+#!/bin/sh
+set -eu
+case "$(uname -s)" in
+    MINGW*|MSYS*) python=python ;;
+    *) python=python3 ;;
+esac
+# Test exactly what will be committed, even for partially staged files.
+exec "$python" -B -X utf8 - <<'PY'
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+
+with tempfile.TemporaryDirectory(prefix="story-index-") as tmp:
+    subprocess.run(["git", "checkout-index", "--all", "--prefix=" + Path(tmp).as_posix() + "/"], check=True)
+    result = subprocess.run([sys.executable, "-B", "-X", "utf8", str(Path(tmp) / "check_dev.py"), "--base", "HEAD"])
+    sys.exit(result.returncode)
+PY
