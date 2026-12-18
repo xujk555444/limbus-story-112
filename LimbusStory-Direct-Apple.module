@@ -1,5 +1,5 @@
 #!name=边狱巴士 · 剧情大字（Apple 直连）
-#!desc=V2.2A · 小火箭无节点。Apple 与游戏接口直连，不固定游戏 IP。沿用原版 Google 登录转发。请停用旧版汉化模块。
+#!desc=V2.2A.1 · 补全 www.googleapis.com 直连。Apple 与游戏接口直连，不固定游戏 IP。沿用原版两个 Google 域名转发。
 
 # https://github.com/ghcruise/LimbusCompany-IOS-Localization
 # https://github.com/LocalizeLimbusCompany/LocalizeLimbusCompany
@@ -15,6 +15,7 @@ DOMAIN,appleid.cdn-apple.com,DIRECT
 DOMAIN,account.apple.com,DIRECT
 DOMAIN,idmsa.apple.com,DIRECT
 DOMAIN,gsa.apple.com,DIRECT
+DOMAIN,www.googleapis.com,DIRECT
 DOMAIN,googleapis.voidfissure.de,DIRECT
 DOMAIN,securetoken.googleapis.com,DIRECT
 DOMAIN,identitytoolkit.googleapis.com,DIRECT

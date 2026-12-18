@@ -94,3 +94,9 @@ Python 3.14.0 配套的 zlib-ng 也能原样重封三份备份。若从上游重
 [独立模块发布](https://github.com/xujk555444/limbus-story-112/actions/runs/50287245767)通过 49 项检查。两份二维码下载物与 ZIP 内模块及版本库逐字节相同。A 版的 Google 转发限定原有两个完整 HTTPS 主机，防止误匹配相似域名。
 
 小火箭一键安装入口为 [A 版](https://xujk555444.github.io/limbus-story-112/?install=apple)、[B 版](https://xujk555444.github.io/limbus-story-112/?install=native) 和原有 [V2.1](https://xujk555444.github.io/limbus-story-112/?install=1)。在 WebKit 和 Chromium 预览中，仅将调用外部应用的最后一步替换为记录地址。三种入口的唤起地址、手动按钮、复制地址均与所选版本一致，未知参数不触发安装。iOS 是否允许跳转以真机为准。
+
+### 第七轮 · 补齐应用认证域名直连
+
+[一键安装页部署](https://github.com/xujk555444/limbus-story-112/actions/runs/50288272773)已通过 49 项测试和线上回读。原 A、原 B 和停用汉化时都出现 Apple 登录循环。真机的 Apple 账户主机命中直连，随后 `www.googleapis.com` 落到了主配置的 `DOMAIN-KEYWORD,google,PROXY`。这是确定存在的规则缺口。游客进入游戏无法证明原账号已恢复。
+
+[Firebase iOS SDK 的默认主机](https://github.com/firebase/firebase-ios-sdk/blob/12a51c1063b069820d4b28942d4bf436aa642204/FirebaseAuth/Sources/Swift/Backend/IdentityToolkitRequest.swift)包括 `www.googleapis.com`，与独立的令牌刷新域名不同。A.1 和 B.1 增加这一精确域名的直连规则，保留原有安装链接和其他域名策略。检查两个身份服务域名都不会被解密或转发。后续以设备新记录的匹配结果、原账号进度及重开后的登录状态验收。

@@ -17,6 +17,26 @@ from test_quality_story import write_pack
 
 
 class InstallerTests(unittest.TestCase):
+    def test_login_hosts_precede_google_keyword_proxy(self):
+        # Both generations of the iOS identity client must avoid a catch-all
+        # DOMAIN-KEYWORD,google,PROXY in an otherwise node-free configuration.
+        for filename in installer.APPLE_PROFILES:
+            rules = check_module.rules((dev.ROOT / filename).read_bytes())
+            routes = [line for section, line in rules if section == "rule"]
+            protected = ("www.googleapis.com", "identitytoolkit.googleapis.com")
+            for host in (*protected, "securetoken.googleapis.com"):
+                with self.subTest(filename=filename, host=host):
+                    self.assertIn(f"DOMAIN,{host},DIRECT", routes)
+            for host in protected:
+                for section, line in rules:
+                    if section in ("host", "mitm"):
+                        self.assertNotIn(host, line)
+                    if section == "url rewrite" and not line.startswith("["):
+                        self.assertNotRegex(f"https://{host}/identitytoolkit/v3/relyingparty/verifyAssertion",
+                                            line.split()[0])
+            self.assertNotIn("DOMAIN-SUFFIX,googleapis.com,DIRECT", routes)
+            self.assertNotIn("DOMAIN-KEYWORD,google,DIRECT", routes)
+
     def test_apple_direct_profiles_isolate_authentication_and_game_dns(self):
         original = check_module.rules(check_module.BASELINE.read_bytes())
         relay, = [line for section, line in original if section == "url rewrite" and line.endswith(" HEADER")]
