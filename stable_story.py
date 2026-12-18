@@ -8,7 +8,7 @@ from pathlib import Path
 import re
 import subprocess
 import time
-from urllib.request import Request, urlopen
+from urllib.request import HTTPRedirectHandler, Request, build_opener
 from zipfile import ZipFile, ZipInfo
 
 from build_story import ARCHIVE, MANIFEST, load_manifest, require, verified_files
@@ -18,6 +18,16 @@ TITLE = "Story V2.2 backups (managed draft)"
 TAG = "story-v22-backups"
 BUNDLE = re.compile(r"story22-[0-9a-f]{64}\.zip")
 LIMIT = 48 << 20
+
+
+class _RejectUploadRedirect(HTTPRedirectHandler):
+    """GitHub's release upload is a single POST. Never follow or replay it."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+open_upload = build_opener(_RejectUploadRedirect).open
 
 
 def pack(site: Path, report: dict):
@@ -144,9 +154,9 @@ class Vault:
         if key not in self.assets:
             repo = os.environ["GITHUB_REPOSITORY"]
             url = f"https://uploads.github.com/repos/{repo}/releases/{self.release_id}/assets?name={key}"
-            request = Request(url, data=data, headers={"Content-Type": "application/zip",
-                              "Authorization": "Bearer " + os.environ["GH_TOKEN"]})
-            with urlopen(request, timeout=100) as response:
+            request = Request(url, data=data, headers={"Content-Type": "application/zip"})
+            request.add_unredirected_header("Authorization", "Bearer " + os.environ["GH_TOKEN"])
+            with open_upload(request, timeout=100) as response:
                 self.assets[key] = json.load(response)
         self.check(key)
         return key

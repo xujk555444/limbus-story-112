@@ -1,5 +1,6 @@
 """Simulate upgrades, drift, failed checks and recovery with real paired mini archives."""
 import hashlib
+from email.message import Message
 from http.client import IncompleteRead
 import io
 import json
@@ -10,6 +11,7 @@ import unittest
 from unittest.mock import patch
 from urllib.error import HTTPError
 from urllib.request import HTTPRedirectHandler
+from urllib.response import addinfourl
 from zipfile import ZIP_STORED, ZipFile
 
 import pipeline as p
@@ -20,6 +22,29 @@ from verify_story import AB_FILES, LEGACY_FILES, fingerprints
 
 
 class DraftAPITests(unittest.TestCase):
+    @patch.dict("os.environ", GITHUB_REPOSITORY="local/test", GH_TOKEN="test-token")
+    @patch("urllib.request.HTTPSHandler.https_open")
+    def test_backup_upload_refuses_redirects_without_replaying_credentials_or_data(self, send):
+        vault = stable.Vault(1, {}, {})
+        headers = Message()
+        headers["Location"] = "https://redirect.invalid/other"
+        for status in (301, 302, 303, 307, 308):
+            with self.subTest(status=status):
+                send.reset_mock()
+                response = addinfourl(io.BytesIO(), headers, "https://uploads.github.com/", status)
+                response.msg = "Redirect"
+                send.return_value = response
+                with self.assertRaises(HTTPError) as failure:
+                    vault.upload(b"test archive")
+                failure.exception.close()
+                self.assertEqual(failure.exception.code, status)
+                send.assert_called_once()
+                req = send.call_args.args[0]
+                self.assertTrue(req.full_url.startswith("https://uploads.github.com/repos/local/test/"))
+                self.assertEqual(req.get_header("Authorization"), "Bearer test-token")
+                self.assertNotIn("Authorization", req.headers)
+                self.assertFalse(vault.assets)
+
     @patch.dict("os.environ", GITHUB_REPOSITORY="local/test")
     @patch("stable_story.time.sleep")
     @patch("stable_story.subprocess.run")
@@ -73,7 +98,7 @@ class Lifecycle(unittest.TestCase):
         self.v = stable.Vault(1, self.state, {})
         self.enterContext(patch("pipeline.note"))
         self.enterContext(patch("stable_story.api", side_effect=self.api))
-        self.enterContext(patch("stable_story.urlopen", side_effect=self.upload))
+        self.enterContext(patch("stable_story.open_upload", side_effect=self.upload))
         self.enterContext(patch.dict("os.environ", GITHUB_REPOSITORY="local/test", GH_TOKEN="test"))
         self.latest = self.enterContext(patch("pipeline.latest"))
         self.verify = self.enterContext(patch("pipeline.verify", return_value=1))
