@@ -25,10 +25,13 @@ LIMIT = 48 << 20
 def pack(site: Path, report: dict):
     """Archive only the five public files and their private quality report."""
     buf = BytesIO()
+    metadata = json.dumps(report, sort_keys=True, ensure_ascii=False).encode()
     with ZipFile(buf, "w") as z:
-        for path in FILES:
-            z.writestr(ZipInfo(path), (site / path).read_bytes())
-        z.writestr(ZipInfo("report.json"), json.dumps(report, sort_keys=True, ensure_ascii=False).encode())
+        for path in (*FILES, "report.json"):
+            entry = ZipInfo(path)
+            # Match the existing Linux archives even when rebuilding on Windows.
+            entry.create_system = 3
+            z.writestr(entry, metadata if path == "report.json" else (site / path).read_bytes())
     return buf.getvalue()
 
 

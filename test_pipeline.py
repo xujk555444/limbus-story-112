@@ -300,6 +300,15 @@ class Lifecycle(unittest.TestCase):
         self.assertTrue(self.run_mode("push"))
         self.assertEqual(self.state["pending"]["key"], self.state["stable"][0]["key"])
 
+    def test_backup_key_is_reproducible_on_windows_and_linux(self):
+        self.deploy("push")
+        key = self.state["stable"][0]["key"]
+        report = stable.unpack(self.blobs[key], key, self.root / "restored")
+        for system in ("win32", "linux"):
+            with self.subTest(system=system), patch("sys.platform", system):
+                rebuilt = stable.pack(self.root / "restored", report)
+                self.assertEqual(stable.filename(rebuilt), key)
+
     def test_reject_broken_backup_and_invalid_restore(self):
         self.deploy("push")
         with self.assertRaisesRegex(ValueError, "empty"):
