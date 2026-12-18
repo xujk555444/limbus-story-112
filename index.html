@@ -1,74 +1,127 @@
 <!doctype html>
-<html lang="zh-CN"><head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow">
-<title>边狱巴士 · 剧情大字 V2</title>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex,nofollow">
+<title>边狱巴士 · 剧情大字版</title>
 <meta name="story-source" content="2f11d7618f51f8f93735f229">
 <style>
-*{box-sizing:border-box}body{margin:0;background:#161718;color:#faf5e9;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",system-ui,sans-serif;line-height:1.65}
-main{max-width:504px;margin:0 auto;padding:max(24px,env(safe-area-inset-top)) 20px 36px}
-header{display:flex;align-items:center;justify-content:space-between;gap:6px;border-bottom:1px solid #494946;padding-bottom:16px;font-size:0.9rem;color:#e3ddcf}
-mark{background:#ffc359;color:#231c11;padding:4px 10px;border-radius:3px;font:bold 13px system-ui;letter-spacing:1px}
-h1{font-size:clamp(29px,8.5vw,40px);letter-spacing:-.04em;line-height:1.22;margin:25px 0 10px}
-h1 b{color:#ffc359}p{margin:0 0 16px;color:#c9c5bb;font-size:1rem}
-a{color:#ffd488;text-underline-offset:3px}.go{display:flex;justify-content:center;gap:9px;align-items:center;padding:14px 18px;background:#ffc359;color:#211d17;text-decoration:none;border-radius:10px;font-size:17px;font-weight:700}
-.go:active{background:#ffdc95}.guide{margin-top:24px;padding-top:16px;border-top:1px solid #494946}h2{font-size:17px;margin:0 0 10px}
-ol{padding-left:22px;margin:0 0 20px}li{margin-bottom:10px;padding-left:3px;font-size:1rem}li::marker{color:#ffc359;font-weight:600}
-summary{cursor:pointer;color:#ffd488;font-size:1rem}input{margin:10px 0;width:100%;background:#252524;color:#f9f3e5;border:1px solid #63615b;border-radius:6px;padding:10px;font-size:16px}
-small{display:block;color:#bcb8af;font-size:0.9rem;margin-top:12px}footer{margin-top:20px;font-size:12px;color:#aba89f}footer a{color:#d3cec2}
-button{font:inherit;cursor:pointer;width:100%;padding:10px;border:1px solid #846b44;background:#392f20;color:#ffd488;border-radius:9px}details{margin-bottom:14px}summary{padding:6px 0}details p{margin:8px 0}
+:root{color-scheme:dark;--gold:#ffc359;--muted:#c9c5bb;--line:#424241}
+*{box-sizing:border-box}
+body{margin:0;background:#161718;color:#faf5e9;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",system-ui,sans-serif;line-height:1.65;overflow-wrap:anywhere}
+main{max-width:32rem;margin:auto;padding:max(22px,env(safe-area-inset-top)) max(20px,env(safe-area-inset-right)) max(32px,env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left))}
+header{display:flex;align-items:center;gap:.6rem;flex-wrap:wrap;color:var(--muted);font-size:.875rem}
+mark{background:var(--gold);color:#231c11;padding:0 .6em;border-radius:4px;font-weight:800}
+header span{margin-left:auto}
+h1{font-size:clamp(1.75rem,8.8vw,2.5rem);line-height:1.24;letter-spacing:-.035em;margin:1.05rem 0 .6rem}
+h1 b{color:var(--gold);font-weight:inherit;display:inline-block;max-width:100%}
+h2{font-size:1.2rem;margin:0 0 .85rem}
+p{margin:0 0 .7rem;color:var(--muted)}
+a{color:#ffd488;text-underline-offset:3px}
+strong{color:#faf5e9}
+:focus-visible{outline:3px solid #ffe2aa;outline-offset:4px}
+summary{position:relative;list-style:none;cursor:pointer;padding:.8rem 1.6rem .8rem 0;min-height:46px;font-weight:600}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"";position:absolute;right:6px;top:calc(50% - 6px);width:8px;height:8px;border-right:2px solid var(--gold);border-bottom:2px solid var(--gold);transform:rotate(45deg)}
+details[open]>summary::after{transform:rotate(225deg);top:calc(50% - 1px)}
+details[open]{padding-bottom:.4rem}
+details+details{border-top:1px solid var(--line)}
+.install{margin-top:1rem}
+.install summary{color:#ffda93;font-size:.95rem}
+.go,button{width:100%;cursor:pointer;border-radius:10px;text-align:center;font:inherit;font-weight:700;padding:.78rem .6rem}
+.go{display:flex;align-items:center;justify-content:center;gap:.6rem;background:var(--gold);color:#211d17;font-size:1.075rem;text-decoration:none}
+.go svg{flex:none}
+.go:active{background:#ffdc95}
+button{border:1px solid #98713e;background:#372e21;color:#ffda93}
+textarea{display:block;resize:vertical;width:100%;min-height:6rem;margin:.75rem 0;padding:.65rem;background:#232425;color:#faf5e9;border:1px solid #78746c;border-radius:8px;font:inherit;line-height:1.45;user-select:all;-webkit-user-select:all}
+#feedback:not(:empty){margin-top:.6rem;color:#ffda93}
+#feedback:empty{margin:0}
+.guide{border-top:1px solid var(--line);padding:1.3rem 0 .25rem}
+ol{list-style:none;counter-reset:step;margin:0;padding:0}
+li{counter-increment:step;position:relative;margin-bottom:1.05rem;padding-left:2.15rem;color:var(--muted)}
+li::before{content:counter(step);position:absolute;left:0;top:.12rem;width:1.45rem;line-height:1.45rem;text-align:center;border-radius:50%;color:var(--gold);background:#3c3325;font-size:.9rem;font-weight:700}
+.help{border-block:1px solid var(--line)}
+footer{margin-top:1.25rem;color:#bbb7ad;font-size:.86rem}
+footer a{color:inherit}
 </style>
-</head><body><main>
-<section id="schedule" hidden>
-<header><mark>GitHub</mark><span>仅限仓库所有者</span></header>
-<h1>启用<b>自动更新</b></h1>
-<p>用仓库所有者账号登录 GitHub。下方按钮会预填工作流文件，按上海时间每小时第 23 分钟检查社区汉化。仅当上游资源有变化时重新打包。手动运行和主分支提交也会触发构建。</p>
-<a class="go" id="create" href="https://github.com/xujk555444/limbus-story-112/new/main?filename=.github%2Fworkflows%2Fstory.yml&amp;value=name%3A%20Story%20updates%0Aon%3A%0A%20%20schedule%3A%0A%20%20%20%20-%20cron%3A%20%2723%20%2A%20%2A%20%2A%20%2A%27%0A%20%20workflow_dispatch%3A%0A%20%20push%3A%0A%20%20%20%20branches%3A%20%5Bmain%5D%0Apermissions%3A%0A%20%20contents%3A%20read%0Aconcurrency%3A%0A%20%20group%3A%20story-pages%0A%20%20cancel-in-progress%3A%20false%0Ajobs%3A%0A%20%20build%3A%0A%20%20%20%20runs-on%3A%20ubuntu-latest%0A%20%20%20%20timeout-minutes%3A%2010%0A%20%20%20%20outputs%3A%0A%20%20%20%20%20%20ready%3A%20%24%7B%7B%20steps.sync.outputs.changed%20%7D%7D%0A%20%20%20%20steps%3A%0A%20%20%20%20%20%20-%20uses%3A%20actions%2Fcheckout%40v6%0A%20%20%20%20%20%20%20%20with%3A%0A%20%20%20%20%20%20%20%20%20%20persist-credentials%3A%20false%0A%20%20%20%20%20%20-%20id%3A%20sync%0A%20%20%20%20%20%20%20%20run%3A%20python3%20-B%20sync_story.py%0A%20%20%20%20%20%20-%20uses%3A%20actions%2Fupload-pages-artifact%40v4%0A%20%20%20%20%20%20%20%20if%3A%20steps.sync.outputs.changed%20%3D%3D%20%27true%27%0A%20%20%20%20%20%20%20%20with%3A%0A%20%20%20%20%20%20%20%20%20%20path%3A%20_site%0A%20%20publish%3A%0A%20%20%20%20needs%3A%20build%0A%20%20%20%20if%3A%20needs.build.outputs.ready%20%3D%3D%20%27true%27%0A%20%20%20%20runs-on%3A%20ubuntu-latest%0A%20%20%20%20timeout-minutes%3A%2010%0A%20%20%20%20environment%3A%20github-pages%0A%20%20%20%20permissions%3A%0A%20%20%20%20%20%20pages%3A%20write%0A%20%20%20%20%20%20id-token%3A%20write%0A%20%20%20%20steps%3A%0A%20%20%20%20%20%20-%20uses%3A%20actions%2Fdeploy-pages%40v4%0A">在 GitHub 确认工作流</a>
-<p>确认文件路径是 <code>.github/workflows/story.yml</code>，开头是 <code>name: Story updates</code>，点「Commit changes…」并确认提交到 main。如果按钮为灰色，在文件末尾按一次回车。</p>
-<details><summary>若 GitHub 未填入内容，点此复制</summary>
-<button type="button" id="yamlCopy">复制工作流</button>
-<pre id="yaml" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre></details>
-<p><a href="https://github.com/xujk555444/limbus-story-112/actions/workflows/story.yml">查看运行状态</a> · <a href="./">回到安装页</a></p></section>
-<section id="install">
-<header><mark>iOS</mark><span>V2.1 · 无节点直连 · 免脚本</span></header>
+</head>
+<body>
+<main>
+<header><mark>iOS</mark> 模块 V2.1 <span>无节点直连 · 免脚本</span></header>
 <h1>边狱巴士 <b>剧情大字版</b></h1>
-<small>V2.1 · 已安装 V2 的用户只需更新原模块。确认描述以「V2.1」开头，再重新应用配置。</small>
-<p>手机直接下载预先放大字号的汉化包。对白按长度放大 4% 至 12%，超长句保留原排版。</p>
-<a class="go" id="open-shadowrocket" href="shadowrocket://install?module=https%3A%2F%2Fxujk555444.github.io%2Flimbus-story-112%2FLimbusStory-Direct-v2.module"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.8" aria-hidden="true"><path d="M8 16c-3-2 2-12 13-13 0 11-10 16-13 13Z"/><path d="m10 9-4 .5L3 13l5 .3M15 14l-.5 4-3.5 3-.3-5M6 17l-3 4 4-2"/><circle cx="15.5" cy="8.5" r="1.7"/></svg>用 Shadowrocket 安装</a>
-<small>用 iPhone 的 Safari 打开，若未自动跳转，请点上方按钮。</small>
-<section class="guide"><h2>安装时请确认</h2>
-<ol><li>在「配置 → 模块」里停用旧大字版和原版汉化模块，只启用「边狱巴士 · 剧情大字 V2（免脚本直连）」。</li>
-<li>点当前配置，选择「使用配置」，再重连小火箭。保留原有的 HTTPS 解密设置。此版无需下载脚本。</li>
-<li>完全退出游戏后重开，语言选日语。等资源更新结束后，到「剧院」回看剧情。</li></ol>
-<details><summary>无法唤起小火箭？手动添加模块</summary><p>长按复制下方完整地址，打开小火箭「配置 → 模块 → ＋」粘贴下载。</p>
-<input id="module" type="text" aria-label="模块下载地址" readonly value="https://xujk555444.github.io/limbus-story-112/LimbusStory-Direct-v2.module"><button type="button" id="copy" aria-live="polite">复制模块地址</button></details>
-<small>沿用原版的 Google 登录转发和 IP 优选。单独指定本站直连，剧情包只从游戏 CDN 跳转一次。</small>
-<small>若仍无法进入，请停用 V2 并<a href="https://proxy-module.voidfissure.de/shadowrocket-direct">恢复原版直连模块</a>。</small>
-</section><footer>基于 <a href="https://github.com/ghcruise/LimbusCompany-IOS-Localization">ghcruise 的直连模块</a> · <a href="https://github.com/LocalizeLimbusCompany/LocalizeLimbusCompany">都市零协会</a> · <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a></footer>
-</section></main><script>
+<p>剧情对白和旁白放大 4% 至 12%，超长句和特殊排版保持原样。</p>
+<p>V2.1 中文显示正常就不用重装。</p>
+
+<section class="install" aria-label="安装模块">
+  <details>
+    <summary>首次使用？先设置 HTTPS 解密</summary>
+    <p>需要在 iPhone 上安装 Shadowrocket（小火箭）。已在当前配置完成解密设置的用户可跳过。</p>
+    <ol>
+      <li>打开小火箭「配置」，点当前配置右侧的 ⓘ，进入「HTTPS 解密」并启用。按提示在本机生成并安装 CA 证书。</li>
+      <li>打开 iPhone「设置」，点「已下载描述文件」完成安装。</li>
+      <li>到「设置 → 通用 → 关于本机 → 证书信任设置」，只为刚在本机生成的证书开启信任，再返回本页安装模块。</li>
+    </ol>
+    <p><a href="https://github.com/ghcruise/LimbusCompany-IOS-Localization#使用方法">查看原作者的配置说明</a></p>
+  </details>
+  <a class="go" id="open-shadowrocket" href="shadowrocket://install?module=https%3A%2F%2Fxujk555444.github.io%2Flimbus-story-112%2FLimbusStory-Direct-v2.module">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M8 16c-3-2 2-12 13-13 0 11-10 16-13 13Z"/><path d="m10 9-4 .5L3 13l5 .3M15 14l-.5 4-3.5 3-.3-5M6 17l-3 4 4-2"/><circle cx="15.5" cy="8.5" r="1.7"/></svg>
+    用 Shadowrocket 安装
+  </a>
+  <details id="manual">
+    <summary>没有跳转？手动添加模块</summary>
+    <p>请用 Safari 打开本页。也可复制地址，到「配置 → 模块 → ＋」粘贴。</p>
+    <button type="button" id="copy" hidden>复制模块地址</button>
+    <p id="feedback" role="status"></p>
+    <textarea id="module" rows="3" aria-label="模块下载地址" readonly spellcheck="false">https://xujk555444.github.io/limbus-story-112/LimbusStory-Direct-v2.module</textarea>
+  </details>
+</section>
+
+<section class="guide">
+  <h2>导入后，完成这三步</h2>
+  <ol>
+    <li><strong>只启用一个汉化模块。</strong>在「配置 → 模块」里启用「边狱巴士 · 剧情大字 V2（免脚本直连）」，停用其他边狱汉化模块和重写。</li>
+    <li><strong>全局路由选「配置」。</strong>点当前配置，选择「使用配置」，再重连小火箭。</li>
+    <li><strong>游戏语言选「日语」。</strong>完全退出游戏后重开，等资源检查结束，到「剧院」回看已汉化的剧情。</li>
+  </ol>
+</section>
+
+<section class="help" aria-label="更新与恢复">
+  <details>
+    <summary>为什么新剧情还是日文？</summary>
+    <p>如果旧剧情有中文，先等译文和 <a href="https://github.com/ghcruise/LimbusCompany-IOS-Localization/releases/latest">iOS 适配包</a>更新。本站定时检查，发布后重开游戏即可获取，无需反复导入模块。</p>
+    <!-- story-release -->
+    <p><a href="https://github.com/xujk555444/limbus-story-112/actions/workflows/story.yml">查看云端更新记录</a></p>
+  </details>
+  <details>
+    <summary>无法进入游戏，或想恢复原字号？</summary>
+    <p>先确认当前配置已启用 HTTPS 解密，路由选了「配置」。若之前装的是旧版 V2，请更新远程模块，确认描述以 V2.1 开头，再重新应用配置。</p>
+    <p>要恢复原字号，请停用大字版，只启用<a href="https://proxy-module.voidfissure.de/shadowrocket-direct">原作者直连模块</a>，点「使用配置」，重连小火箭并重开游戏。</p>
+  </details>
+</section>
+<footer>沿用原版的 Google 登录转发和 IP 优选，调整剧情字号与资源下载地址。<br>
+<a href="https://github.com/ghcruise/LimbusCompany-IOS-Localization">ghcruise</a> · <a href="https://github.com/LocalizeLimbusCompany/LocalizeLimbusCompany">都市零协会</a> · <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a></footer>
+</main>
+<script>
 const field = document.getElementById('module');
-document.getElementById('copy').onclick = async function () {
+const copy = document.getElementById('copy');
+const feedback = document.getElementById('feedback');
+copy.hidden = false;
+copy.onclick = async () => {
   try {
     await navigator.clipboard.writeText(field.value);
-    this.textContent = '已复制，请到小火箭添加模块';
+    feedback.textContent = '已复制，到小火箭「配置 → 模块 → ＋」粘贴即可。';
   } catch {
+    feedback.textContent = '未能自动复制，请长按下方地址，选择「全选」再复制。';
+    field.focus();
     field.select();
-    this.textContent = '请长按选中的地址复制';
+    field.setSelectionRange(0, field.value.length);
   }
 };
-if (location.hash === '#setup') {
-  document.getElementById('install').hidden = true;
-  document.getElementById('schedule').hidden = false;
-  const workflow = new URL(document.getElementById('create').href).searchParams.get('value');
-  document.getElementById('yaml').textContent = workflow;
-  document.getElementById('yamlCopy').onclick = async function () {
-    try { await navigator.clipboard.writeText(workflow); this.textContent = '已复制'; }
-    catch { this.textContent = '请长按下方内容复制'; }
-  };
-}
 function openShadowrocket() {
   const link = document.getElementById('open-shadowrocket');
-  if (link && link.protocol === 'shadowrocket:') location.href = link.href;
+  if (link.protocol === 'shadowrocket:') location.href = link.href;
 }
 if (location.hash === '#install' ||
     (!location.hash && new URLSearchParams(location.search).get('install') === '1')) {
@@ -78,4 +131,5 @@ window.addEventListener('hashchange', () => {
   if (location.hash === '#install') openShadowrocket();
 });
 </script>
-</body></html>
+</body>
+</html>

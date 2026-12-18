@@ -29,3 +29,18 @@
 - 选项文件整份按字节保护，嵌套字段会进入待复核列表。复现了重算清单后选项仍能被误改的情况，已补回归测试。
 - 假名检测只忽略注音标签属性，保留尖括号中的对白。前一版试验误把 3 句当成标记，现已修正。全包只有 `JP_S1002A.json` 达到提示阈值，88/94 条各有至少 3 个假名。零协会 [2026121801 发行包](https://github.com/LocalizeLimbusCompany/LocalizeLimbusCompany/releases/tag/2026121801)未见对应同名中文稿。继续留意上游和真机证据，当前不替换。
 - 短句免逐字符扫描，审计正则预编译，混排保留顺序加法。用同一上游全包对照 `b181842` 交替各测 3 次，构建中位数 1,903.6 → 1,856.0 ms，审计 1,498.0 → 1,396.6 ms。每次清单和 ZIP 均与线上一致。这组时间只代表本机处理，随后修正的假名计数也已用整包复核。
+
+### 第二轮 · 安装与交付
+
+- 已移除过期的工作流生成页。手动添加入口在 320 × 568 的首屏可见。复制被拒时选中全部地址，脚本关闭时仍可手动复制。增加首装步骤、路由选择、恢复和版本说明。发布页显示随该次构建写入的资源包版本，回退时随备份恢复。
+- 配置步骤核对了[原作者说明](https://github.com/ghcruise/LimbusCompany-IOS-Localization#使用方法)、[小火箭路由说明](https://github.com/LOWERTOP/Shadowrocket#全局路由)与 Apple 的[描述文件](https://support.apple.com/zh-cn/102400)和[证书信任](https://support.apple.com/zh-cn/102390)说明。未在手机安装证书或改动解密范围。
+- WebKit 及 Chromium 各测 6 种视口 × 2 档文字大小（100%、200%）。24 组均无横向溢出，主要触控目标高度至少 50 CSS 像素。模拟复制成功、拒绝、无脚本及旧入口访问均通过。浏览器模拟无法证明 iOS 原生唤起、游戏登录或字体实际渲染。
+- 两个二维码按 100%、50%、25% 尺寸离线解码，分别指向安装页与小火箭直达链接。模块 SHA-256 为 `0a7a13ead7a7acb1f4cd3b0fee3c8f6476b4f06e53da5bb3e0d57b374da940e4`，两份仓库模块、交付模块、ZIP 内模块以及线上模块一致。已用新说明重新打包。
+
+**复验安装页**　仅在本机使用。从仓库目录运行 `python -B -m http.server 18764 --bind 127.0.0.1`。另开终端，从仓库外的截图输出目录运行以下命令；按需将 webkit 改为 chrome。Playwright CLI 和相应内核只用于界面复验，构建与发布不依赖它们。检查结束后停止临时 HTTP 服务。
+
+```shell
+playwright-cli --session story-qa open http://127.0.0.1:18764/ --browser webkit --device "iPhone 13"
+playwright-cli --session story-qa run-code --filename=../../github-pages/qa/installer.js
+playwright-cli --session story-qa close
+```

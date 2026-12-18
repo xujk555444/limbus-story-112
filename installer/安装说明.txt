@@ -1,0 +1,56 @@
+边狱巴士 · iPhone 剧情大字版
+Shadowrocket 无节点直连 · 手机模块 V2.1
+
+已经能正常登录和阅读中文？不用重装。启用小火箭，游戏语言保持日语，启动后等资源检查结束。云端后台版本与手机模块分开，无需电脑开机，也不使用手机脚本。
+
+一、第一次用小火箭汉化
+
+已经在当前配置完成 HTTPS 解密设置的用户可跳到第二步。
+
+1. 安装并打开 Shadowrocket（小火箭）。进入「配置」，点当前配置右侧的 ⓘ，启用「HTTPS 解密」。按提示在本机生成 CA 证书并点「安装证书」。
+2. 进入 iPhone「设置 → 已下载描述文件」，安装刚才下载的描述文件。
+3. 进入「设置 → 通用 → 关于本机 → 证书信任设置」，只为刚才在本机生成的证书开启信任。更换配置后，请确认新配置也已启用 HTTPS 解密。
+
+二、选一种方式导入
+
+推荐用 iPhone 的 Safari 打开安装页，允许唤起小火箭。如果没有自动跳转，点「用 Shadowrocket 安装」。
+https://xujk555444.github.io/limbus-story-112/?install=1
+
+手动添加：在小火箭「配置 → 模块 → ＋」粘贴这一整行地址并下载。
+https://xujk555444.github.io/limbus-story-112/LimbusStory-Direct-v2.module
+
+从电脑扫码：「扫码安装.png」打开安装页。「小火箭直达二维码.png」直接调用小火箭。
+从本地 ZIP 安装：在 iPhone「文件」中解压，把 Modules 内的 LimbusStory-Direct-v2.module 放到「iCloud 云盘 → Shadowrocket → Modules」。ZIP 内只有模块和本说明，游戏仍需联网获取汉化资源。
+已安装旧版 V2：更新原远程模块，或用新版文件替换本地模块。列表名称仍含 V2，确认描述以 V2.1 开头即可。
+
+三、导入后完成三步
+
+1. 「配置 → 模块」中只启用「边狱巴士 · 剧情大字 V2（免脚本直连）」，停用其他边狱汉化模块和重写。
+2. 在首页将「全局路由」设为「配置」。点当前配置，选择「使用配置」，重连小火箭。
+3. 完全退出游戏后重开，语言选「日语」。等资源检查结束，在「剧院」回看已汉化的剧情。普通对白与旁白按长度放大 12%、8% 或 4%，超长句、手动换行、注音和原有字号特效等保持原样。
+
+四、更新和恢复
+
+旧剧情中文正常，新剧情仍是日文
+都市零协会发布译文后，还需等待 iOS 适配包更新。本站计划每小时第 23 分钟检查，实际时间可能延后。远程安装和本地安装都能获取新译文。只有模块规则变化才需要更新模块。
+核对 iOS 正式版和大字版运行摘要。显示 Skipped 时请查看原因，资源未变、仅巡检或恢复后锁定都可能跳过发布。确认新版已经上线后，重开游戏并等待资源检查完成。
+https://github.com/ghcruise/LimbusCompany-IOS-Localization/releases/latest
+https://github.com/xujk555444/limbus-story-112/actions/workflows/story.yml
+
+登录或下载卡住
+先检查第三步的路由、模块和游戏语言，确认当前配置启用了 HTTPS 解密。可用同一网络检查下列两个地址能否完整下载，不需要把语言包导入小火箭。
+https://xujk555444.github.io/limbus-story-112/download/manifest.json
+https://xujk555444.github.io/limbus-story-112/download/localize_jp.zip
+
+恢复原字号
+停用大字版，只启用原作者直连模块，点「使用配置」，重连小火箭并重开游戏。
+https://proxy-module.voidfissure.de/shadowrocket-direct
+
+来源与许可
+汉化文本由都市零协会维护，iOS 转换和原始直连配置由 ghcruise 提供。大字版保留原版的 Google 登录转发、IP 优选和 HTTPS 解密范围，调整剧情字号、资源分发和安装入口。采用 CC BY-NC-SA 4.0。
+https://github.com/ghcruise/LimbusCompany-IOS-Localization#使用方法
+https://github.com/LocalizeLimbusCompany/LocalizeLimbusCompany
+https://creativecommons.org/licenses/by-nc-sa/4.0/
+Apple 描述文件与证书说明
+https://support.apple.com/zh-cn/102400
+https://support.apple.com/zh-cn/102390

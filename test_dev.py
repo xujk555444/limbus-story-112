@@ -1,10 +1,14 @@
 """Offline checks for the installer contract and performance decision rules."""
+from io import BytesIO
+import re
 import unittest
 from unittest.mock import patch
 from urllib.parse import unquote, urlsplit
+from zipfile import ZipFile
 
 import check_dev as dev
 import check_module
+import package_installer as installer
 import sync_story
 
 
@@ -12,9 +16,11 @@ class InstallerTests(unittest.TestCase):
     def test_install_links_and_release_marker(self):
         page = (dev.ROOT / "index.html").read_text(encoding="utf-8")
         self.assertEqual(len(sync_story.MARKER.findall(page)), 1)
+        self.assertEqual(page.count(sync_story.RELEASE_SLOT), 1)
         module = sync_story.SITE + "LimbusStory-Direct-v2.module"
         self.assertIn(f'href="shadowrocket://install?module={module}"', unquote(page))
-        self.assertIn(f'value="{module}"', page)
+        self.assertIn(f'>{module}</textarea>', page)
+        self.assertNotIn("/new/main?filename=", page)
 
     def test_module_aliases_and_direct_downloads(self):
         rules = check_module.rules((dev.ROOT / "LimbusStory-Direct-v2.module").read_bytes())
@@ -26,6 +32,23 @@ class InstallerTests(unittest.TestCase):
             matches = [line for area, line in rules
                        if area == "url rewrite" and line.split()[-2:] == [target, "302"]]
             self.assertEqual(len(matches), 1, target)
+            pattern = re.compile(matches[0].split()[0])
+            source = "LocalizePatchInfo.json" if name.endswith(".json") else name
+            for suffix in ("", "?version=1"):
+                self.assertRegex("https://downloadcommon.limbuscompanycdn.org/v1/" + source + suffix, pattern)
+                self.assertNotRegex(target + suffix, pattern)
+                self.assertNotRegex("https://example.org/v1/" + source + suffix, pattern)
+
+    def test_local_zip_uses_current_module_and_guide(self):
+        assets = installer.files()
+        guide = assets[installer.GUIDE].decode("utf-8")
+        for url in ("?install=1", installer.MODULE, "download/manifest.json", "download/localize_jp.zip"):
+            self.assertIn(sync_story.SITE + url, guide.splitlines())
+        with ZipFile(BytesIO(assets[installer.PACKAGE])) as archive:
+            path = "Modules/" + installer.MODULE
+            self.assertEqual(archive.namelist(), [path, installer.GUIDE])
+            self.assertEqual(archive.read(path), assets[installer.ALIAS])
+            self.assertEqual(archive.read(installer.GUIDE), assets[installer.GUIDE])
 
 
 class ComparisonTests(unittest.TestCase):

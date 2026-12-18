@@ -96,6 +96,9 @@ class Lifecycle(unittest.TestCase):
 
     def test_update_quick_skip_daily_inspection_and_recheck(self):
         self.deploy("push")
+        page = (self.site / "index.html").read_text(encoding="utf-8")
+        self.assertIn("<strong>v1</strong>", page)
+        self.assertNotIn(sync.RELEASE_SLOT, page)
         self.fetch.reset_mock()
         self.assertFalse(self.run_mode("schedule"))
         self.assertEqual(self.verify.call_count, 1)

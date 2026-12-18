@@ -3,3 +3,5 @@ index.html text eol=lf
 download/manifest.json text eol=lf
 download/localize_jp.zip binary
 .githooks/* text eol=lf
+installer/*.txt text eol=lf
+installer/*.png binary

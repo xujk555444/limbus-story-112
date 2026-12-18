@@ -1,5 +1,6 @@
 """Check the public upstream release and stage a verified, self-contained Pages site."""
 import hashlib
+from html import escape
 import json
 from pathlib import Path
 import re
@@ -18,6 +19,7 @@ LATEST = f"https://api.github.com/repos/{PROJECT}/releases/latest"
 SITE = "https://xujk555444.github.io/limbus-story-112/"
 LIMITS = {"manifest.json": 8 << 20, "localize_jp.zip": 32 << 20}
 MARKER = re.compile(r'<meta name="story-source" content="[a-f0-9]{24}">')
+RELEASE_SLOT = "<!-- story-release -->"
 
 
 def fetch(url, cap):
@@ -60,8 +62,8 @@ def stage(site, release, previous=None):
     assets, stamp, version = release
     marker = f'<meta name="story-source" content="{stamp}">'
     template = (ROOT / "index.html").read_text(encoding="utf-8")
-    if len(MARKER.findall(template)) != 1:
-        raise ValueError("Missing release marker")
+    if len(MARKER.findall(template)) != 1 or template.count(RELEASE_SLOT) != 1:
+        raise ValueError("Missing or duplicate release marker")
     site.mkdir(exist_ok=False)
     with tempfile.TemporaryDirectory(dir=site.parent) as tmp:
         for name, cap in LIMITS.items():
@@ -85,5 +87,8 @@ def build_site(source, site, marker, version, stamp, template, previous):
                 raise ValueError(f"V2.1 baseline mismatch: {filename}")
     for name in ("LimbusStory-Direct-v2.module", "LimbusCompanyIOSLocalization-direct.module"):
         shutil.copyfile(ROOT / name, site / name)
-    (site / "index.html").write_bytes(MARKER.sub(marker, template).encode("utf-8"))
+    # Stamp the paired release, never a live 'latest' lookup that could outpace deployment.
+    page = MARKER.sub(marker, template).replace(
+        RELEASE_SLOT, f"<p>本站资源包 <strong>{escape(version)}</strong>（非手机模块版本）</p>")
+    (site / "index.html").write_bytes(page.encode("utf-8"))
     return {"audit": quality, "files": fingerprints(site), "source": stamp, "version": version}
