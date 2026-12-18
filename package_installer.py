@@ -13,13 +13,15 @@ PACKAGE = "边狱公司-剧情大字-Shadowrocket直连.zip"
 APPLE_GUIDE = "Apple登录直连说明.txt"
 APPLE_PACKAGE = "边狱巴士-Apple登录-小火箭直连.zip"
 APPLE_PROFILES = ("LimbusStory-Direct-Apple.module", "LimbusStory-Direct-Native.module")
+COMPAT_PROFILE = "LimbusStory-Direct-Compat.module"
+SITE_PROFILES = (*APPLE_PROFILES, COMPAT_PROFILE)
 
 
 def apple_package():
     buf = BytesIO()
     with ZipFile(buf, "w") as archive:
-        for name in (*APPLE_PROFILES, APPLE_GUIDE):
-            is_module = name in APPLE_PROFILES
+        for name in (*SITE_PROFILES, APPLE_GUIDE):
+            is_module = name in SITE_PROFILES
             source = ROOT / name if is_module else ROOT / "installer" / name
             entry = ZipInfo("Modules/" + name if is_module else name)
             entry.create_system = 3

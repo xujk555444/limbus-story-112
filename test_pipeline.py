@@ -16,7 +16,7 @@ import pipeline as p
 import stable_story as stable
 import sync_story as sync
 from test_quality_story import write_pack, STORY, data
-from verify_story import fingerprints
+from verify_story import AB_FILES, LEGACY_FILES, fingerprints
 
 
 class DraftAPITests(unittest.TestCase):
@@ -301,11 +301,12 @@ class Lifecycle(unittest.TestCase):
         self.assertTrue(self.run_mode("push"))
         self.assertEqual(self.state["pending"]["key"], self.state["stable"][0]["key"])
 
-    def test_old_backups_restore_exactly_and_new_releases_require_both_profiles(self):
+    def test_old_backups_restore_exactly_and_new_releases_require_all_profiles(self):
         self.deploy("push")
         site = self.root / "original"
         report = self.v.read(self.state["stable"][0], site)
-        for name in ("LimbusStory-Direct-Apple.module", "LimbusStory-Direct-Native.module"):
+        for name in ("LimbusStory-Direct-Compat.module", "LimbusStory-Direct-Apple.module",
+                     "LimbusStory-Direct-Native.module"):
             self.assertEqual((site / name).read_bytes(), (sync.ROOT / name).read_bytes())
             del report["files"][name]
             with self.assertRaises(ValueError):
@@ -313,12 +314,18 @@ class Lifecycle(unittest.TestCase):
             with self.assertRaises(ValueError):
                 stable.pack(site, report)
             (site / name).unlink()
+            if name == "LimbusStory-Direct-Compat.module":
+                seven = stable.pack(site, report)
+                old_ab = self.root / "legacy-ab"
+                self.assertEqual(stable.unpack(seven, stable.filename(seven), old_ab), report)
+                self.assertEqual(stable.pack(old_ab, report), seven)
+                self.assertEqual(set(report["files"]), set(AB_FILES))
         raw = stable.pack(site, report)
         old = self.root / "legacy"
         self.assertEqual(stable.unpack(raw, stable.filename(raw), old), report)
         self.assertEqual(stable.pack(old, report), raw)
         self.assertEqual({f.relative_to(old).as_posix() for f in old.rglob("*") if f.is_file()},
-                         set(stable.LEGACY_FILES))
+                         set(LEGACY_FILES))
 
     def test_backup_key_is_reproducible_on_windows_and_linux(self):
         self.deploy("push")
@@ -332,6 +339,33 @@ class Lifecycle(unittest.TestCase):
             with self.subTest(system=system), patch("sys.platform", system):
                 rebuilt = stable.pack(self.root / "restored", report)
                 self.assertEqual(stable.filename(rebuilt), key)
+
+    def test_restore_preserves_old_resources_without_republishing_old_auth_rules(self):
+        self.deploy("push")
+        record = self.state["stable"][0]
+        old_site = self.root / "old-installer"
+        report = self.v.read(record, old_site)
+        for name in sync.SITE_PROFILES:
+            (old_site / name).unlink()
+        (old_site / sync.MODULE).write_bytes((sync.ROOT / "upstream-direct.txt").read_bytes())
+        report["files"] = fingerprints(old_site, LEGACY_FILES)
+        old_key = self.v.upload(stable.pack(old_site, report))
+        self.v.save(stable=[{**record, "key": old_key}])
+        self.release(2)
+        self.deploy()
+        self.assertTrue(self.run_mode("restore-2"))
+        self.assertNotEqual(self.state["pending"]["key"], old_key)
+        self.assertTrue(self.state["pending"]["hold"])
+        self.assertIn(old_key, self.blobs)
+        for name in sync.LIMITS:
+            path = "download/" + name
+            self.assertEqual((self.site / path).read_bytes(), (old_site / path).read_bytes())
+        for name in (sync.MODULE, sync.ALIAS, *sync.SITE_PROFILES):
+            self.assertEqual((self.site / name).read_bytes(), (sync.ROOT / name).read_bytes())
+        self.assertIn("<strong>v1</strong>", (self.site / "index.html").read_text(encoding="utf-8"))
+        p.finish(self.v)
+        self.assertTrue(self.state["held"])
+        self.assertEqual(self.state["stable"][0]["version"], "v1")
 
     def test_reject_broken_backup_and_invalid_restore(self):
         self.deploy("push")

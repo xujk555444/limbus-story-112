@@ -10,25 +10,27 @@ from zipfile import BadZipFile
 from zlib import error as ZlibError
 
 import build_story as build
-from package_installer import APPLE_PROFILES
+from package_installer import COMPAT_PROFILE, SITE_PROFILES
 
 
 LIMITS = {
     "index.html": 1 << 20,
     "LimbusStory-Direct-v2.module": 1 << 20,
     "LimbusCompanyIOSLocalization-direct.module": 1 << 20,
-    **dict.fromkeys(APPLE_PROFILES, 64 << 10),
+    **dict.fromkeys(SITE_PROFILES, 64 << 10),
     "download/" + build.MANIFEST: 8 << 20,
     "download/" + build.ARCHIVE: 32 << 20,
 }
-LEGACY_FILES = tuple(name for name in LIMITS if name not in APPLE_PROFILES)
+LEGACY_FILES = tuple(name for name in LIMITS if name not in SITE_PROFILES)
+AB_FILES = tuple(name for name in LIMITS if name != COMPAT_PROFILE)
 FILES = tuple(LIMITS)
+LAYOUTS = (FILES, AB_FILES, LEGACY_FILES)
 
 
 def release_files(expected):
-    """Allow only complete releases, including the original five-file backups."""
+    """Accept only the exact layouts released by this project, in archive order."""
     if isinstance(expected, dict):
-        for paths in (FILES, LEGACY_FILES):
+        for paths in LAYOUTS:
             if expected.keys() == set(paths):
                 return paths
     raise ValueError("发布文件清单不完整")

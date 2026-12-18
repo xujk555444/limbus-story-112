@@ -1,34 +1,28 @@
-边狱巴士 · 剧情大字　小火箭无节点直连
+边狱巴士 · 剧情大字　小火箭无需节点
 
-V2.2A.1 和 V2.2B.1 已补上 www.googleapis.com 的精确直连。原来安装了 A 或 B 的用户先更新模块，确认描述中的版本带 .1。
-优先试「Apple 直连」。如果 A 仍退回登录页，停用 A 后再试「纯直连」。
-两版使用同一份大字语言包，均不需要购买节点。一次只开启一个边狱汉化模块。
+Apple 授权后点 START 又要求登录，可单独试 C 版。不要在游客账号上绑定或合并原账号。
 
-用 iPhone 的 Safari 点开下方链接，允许打开小火箭，再确认安装。若未唤起，点页面中的安装按钮。
-A 版　https://xujk555444.github.io/limbus-story-112/?install=apple
-B 版　https://xujk555444.github.io/limbus-story-112/?install=native
+一键安装
+用 iPhone 的 Safari 点开链接，允许打开小火箭，确认安装。没有跳转时点页面中的黄色按钮。
+C 版 · Google 直连　https://xujk555444.github.io/limbus-story-112/?install=compat
+B.1 · 默认 DNS 直连　https://xujk555444.github.io/limbus-story-112/?install=native
+A.1 · 旧版，不建议启用　https://xujk555444.github.io/limbus-story-112/?install=apple
 
-两版已改用安装页所在的下载站。若旧模块更新时报 TLS 错误或超时，请点上面的安装链接重新导入，停用旧地址的模块。
-如小火箭仍下载失败，展开页面的「没有跳转或下载超时？」，用 Safari 下载本版模块，再按下方第 2 步放入 Modules。
+1. 先完全退出游戏。在小火箭「配置 → 模块」停用原版、旧版和其他边狱汉化。一次只开一版。
+2. 使用 C 时，确认模块名含「剧情大字（Google 直连）」。全局路由选「配置」，点击当前配置选择「使用配置」，断开再重连。
+3. 用原来的 Apple 账号登录，点击 START。核对原来的等级、角色和进度，完全退出游戏并重开一次。游戏语言保持日语，回看已汉化的剧情确认大字。
 
-A 版文件　Modules/LimbusStory-Direct-Apple.module
-B 版文件　Modules/LimbusStory-Direct-Native.module
+如果小火箭下载超时，可展开安装页「没有跳转或下载超时？」，用 Safari 下载本版模块。也可在 iPhone「文件」中解压本地 ZIP。把选中的一个 .module 移入「iCloud 云盘 → Shadowrocket → Modules」，回小火箭启用。
+C 版文件　Modules/LimbusStory-Direct-Compat.module
+B.1 文件　Modules/LimbusStory-Direct-Native.module
+A.1 文件　Modules/LimbusStory-Direct-Apple.module
 
-1. 先完全退出游戏。在小火箭「配置 → 模块」停用大字 V2、原版汉化及同类重写，保留旧模块备用。
-2. 只导入要试的一版。使用本地 ZIP 时，在 iPhone 文件中解压，将 Modules 内选中的 .module 放进「iCloud 云盘 → Shadowrocket → Modules」。返回「配置 → 模块」，确认只启用这一版。
-3. 沿用已配置好的 HTTPS 解密。全局路由选「配置」，点当前配置选「使用配置」。停掉其他 VPN 或加速器，断开并重新连接小火箭。
-4. 打开游戏，用原来的 Apple 账号登录。先看能否进入大厅，进入后再确认游戏语言为日语、剧情已显示中文。不要切换账号、清数据或重装游戏。
-5. 如已进大厅，完全退出游戏再启动一次，核对登录是否保留。不要在两个模块之间反复切换。
+连接范围与还原
+C 和 B.1 只解密游戏 CDN，登录不解密、不转发。旧 A.1 与 V2.1 可能把 Google 刷新令牌转发给第三方，请停用。
+C 版把 www.googleapis.com 和 securetoken.googleapis.com 指向 Google 服务地址 74.125.140.95。保留原域名和 TLS 证书校验。启用期间所有应用访问这两个域名都会受影响，速度及可达性取决于当地网络。
+停用 C、只启用 B.1 并重新使用配置、重连即可恢复默认 DNS。遇到证书错误请停用该版本。无需清数据或重装游戏。
+如果仍循环，只需查看小火箭「数据 → 代理」中的域名、匹配策略和错误类型。不要提供账号、验证码、请求内容、令牌或证书。
 
-A 版使用当前配置的 DNS 解析游戏服务器，不再把游戏接口绑定到优选域名。Apple 账户域名直连。本模块只对原版的游戏 CDN 及原有两个 Google 域名启用 HTTPS 解密，保留原作者的 Google 登录转发。
-B 版同样直连，不含固定域名映射或 Google 转发，模块仅解密游戏 CDN。网络无法直接连通 Google 时，B 可能仍无法登录。
-两版均不解密或改写 Apple 账户请求。其他已启用的配置可能另有规则。
-
-如果 Apple 登录后仍回到登录页，在小火箭「数据 → 代理」搜索 www.googleapis.com，查看这次登录的新记录。应为 DOMAIN,www.googleapis.com,DIRECT。若仍显示 DOMAIN-KEYWORD,google,PROXY，确认新模块已启用并重新使用配置。若已直连仍失败，只记录连接是否超时或有其他错误。游客进大厅不算原账号恢复。
-
-如需还原，停用新模块，单独启用原来的直连模块，重新使用配置并重连。
-若两版都失败，先停用所有边狱汉化模块，保持小火箭同一配置、同一网络再试。只需记录登录失败时所在步骤、域名、命中策略及错误类型。不要提供账号、验证码、完整请求、令牌或证书。
-
-原作者直连方案 https://github.com/ghcruise/LimbusCompany-IOS-Localization
+原始 iOS 适配 https://github.com/ghcruise/LimbusCompany-IOS-Localization
 中文文本 https://github.com/LocalizeLimbusCompany/LocalizeLimbusCompany
 衍生大字版与配置适配 · CC BY-NC-SA 4.0 https://creativecommons.org/licenses/by-nc-sa/4.0/

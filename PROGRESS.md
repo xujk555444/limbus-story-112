@@ -106,3 +106,13 @@ Python 3.14.0 配套的 zlib-ng 也能原样重封三份备份。若从上游重
 [认证分流修复](https://github.com/xujk555444/limbus-story-112/actions/runs/50293286297)通过 50 项测试。电脑能从 GitHub Raw 下载到两个新版本，手机导入时报告超时和 TLS 错误，不能认定新规则已经生效。
 
 将 A.1 和 B.1 的下载地址改到 V2.1 已使用的 Pages 域名。保留一键安装参数，增加 Safari 直接保存的后备入口。新备份和线上校验从五份扩展到七份文件，旧包按原布局恢复。原有两个 V2.1 模块、清单和语言包不因本次更换入口而变更。恢复历史站点时，早于本轮的站点归档不含 A/B 文件。
+
+### 第九轮 · Google 官方服务直连
+
+[同站下载部署](https://github.com/xujk555444/limbus-story-112/actions/runs/50295795369)通过 52 项测试和 7 份文件回读。手机确认安装成功，Google 主机已命中 DIRECT，Apple 授权后点 START 仍需重新登录。直连规则不能证明认证服务可达。
+
+对照[原作者历史规则](https://github.com/ghcruise/LimbusCompany-IOS-Localization/commit/f4007426b978dca0d1bf253ccdc924f3c4931250)，排除原先不属于 Google 的第三方 IP。当前 A.1 及原 V2.1 仍有第三方转发，建议停用。详见 [Firebase 刷新令牌接口](https://firebase.google.com/docs/reference/rest/auth)。
+
+[C 版](https://xujk555444.github.io/limbus-story-112/?install=compat)沿用 B.1 的 CDN 解密范围。仅 www.googleapis.com 和 securetoken.googleapis.com 指定 Google 地址，保留主机名及 TLS 验证。参考[历史 Google API 域名解析](https://medium.com/google-cloud/stackdriver-resiliency-and-proxies-132602747801)后，按 [Google 发布的服务地址计算方法](https://docs.cloud.google.com/vpc/docs/configure-private-google-access)验证 74.125.140.95 属于 Google 公布的地址段且不属于云客户网段。只信任 Google Trust Services 根证书时，公开 OAuth 密钥和 Firebase 公钥接口返回有效 JSON，刷新域名通过 TLS 验证。未提交登录凭据。网络可达性有地区和时间差异，以原机登录、进度及重开留存为准。
+
+安装页、二维码、复制地址和离线下载覆盖 C。整站扩展到八个文件。离线能逐字节还原五份及七份布局的历史原包。在线恢复沿用已验证的历史语言包与清单，重新搭配当前安装页和模块，避免把已淘汰的认证规则带回线上。

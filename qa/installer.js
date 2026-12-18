@@ -63,7 +63,7 @@ async (page) => {
     await route.fulfill({response:res, body:html.replace(call,'(window.launches ||= []).push(link.href);')})
   }
   await page.route(base+'**',instrument)
-  const profiles = [['apple','Apple','A.1'],['native','Native','B.1'],['1','v2','V2.1']]
+  const profiles = [['apple','Apple','A.1'],['native','Native','B.1'],['compat','Compat','C'],['1','v2','V2.1']]
   for(const [query,variant,version] of profiles){
     const source=variant==='v2'?url:'https://xujk555444.github.io/limbus-story-112/LimbusStory-Direct-'+variant+'.module'
     const expected='shadowrocket://install?module='+encodeURIComponent(source)
@@ -72,6 +72,7 @@ async (page) => {
     assert(launches?.length===1&&launches[0]===expected,query+' auto handoff')
     assert(await page.locator('#open-shadowrocket').getAttribute('href')===expected,query+' button')
     assert((await page.locator('#version').innerText()).endsWith(version),query+' version')
+    if (query==='compat') assert((await page.locator('#intro').innerText()).includes('不解密'),'login disclosure')
     assert(await page.locator('#module').inputValue()===source,query+' manual link')
     assert(await page.locator('#save-module[download]').getAttribute('href')===source,query+' offline download')
     assert(await page.locator('#manual summary').evaluate(e=>e.getBoundingClientRect().bottom<=innerHeight),query+' manual below fold')

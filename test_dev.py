@@ -20,7 +20,7 @@ class InstallerTests(unittest.TestCase):
     def test_login_hosts_precede_google_keyword_proxy(self):
         # Both generations of the iOS identity client must avoid a catch-all
         # DOMAIN-KEYWORD,google,PROXY in an otherwise node-free configuration.
-        for filename in installer.APPLE_PROFILES:
+        for filename in installer.SITE_PROFILES:
             rules = check_module.rules((dev.ROOT / filename).read_bytes())
             routes = [line for section, line in rules if section == "rule"]
             protected = ("www.googleapis.com", "identitytoolkit.googleapis.com")
@@ -29,7 +29,7 @@ class InstallerTests(unittest.TestCase):
                     self.assertIn(f"DOMAIN,{host},DIRECT", routes)
             for host in protected:
                 for section, line in rules:
-                    if section in ("host", "mitm"):
+                    if section == "mitm" or (section == "host" and filename != installer.COMPAT_PROFILE):
                         self.assertNotIn(host, line)
                     if section == "url rewrite" and not line.startswith("["):
                         self.assertNotRegex(f"https://{host}/identitytoolkit/v3/relyingparty/verifyAssertion",
@@ -42,7 +42,7 @@ class InstallerTests(unittest.TestCase):
         relay, = [line for section, line in original if section == "url rewrite" and line.endswith(" HEADER")]
         accounts = {"appleid.apple.com", "appleid.cdn-apple.com", "account.apple.com",
                     "idmsa.apple.com", "gsa.apple.com"}
-        for variant in ("Apple", "Native"):
+        for variant in ("Apple", "Native", "Compat"):
             with self.subTest(variant=variant):
                 raw = (dev.ROOT / ("LimbusStory-Direct-" + variant + ".module")).read_bytes()
                 rules = check_module.rules(raw)
@@ -61,6 +61,8 @@ class InstallerTests(unittest.TestCase):
                     hosts = [host + " = saas.sin.fan" for host in google]
                     domains.extend(google)
                     headers.append(relay.split(" ", 1)[1])
+                if variant == "Compat":
+                    hosts = ["www.googleapis.com = 74.125.140.95", "securetoken.googleapis.com = 74.125.140.95"]
                 self.assertEqual(lines("host"), hosts)
                 self.assertEqual(lines("mitm"), ["hostname = %APPEND% " + ", ".join(domains)])
                 rewrites = lines("url rewrite")
@@ -97,7 +99,7 @@ class InstallerTests(unittest.TestCase):
         module = sync_story.SITE + "LimbusStory-Direct-v2.module"
         self.assertIn(f'href="shadowrocket://install?module={module}"', unquote(page))
         self.assertIn(f'>{module}</textarea>', page)
-        for mode, filename in zip(("apple", "native"), installer.APPLE_PROFILES, strict=True):
+        for mode, filename in zip(("apple", "native", "compat"), installer.SITE_PROFILES, strict=True):
             self.assertIn(f'href="?install={mode}"', page)
             remote = sync_story.SITE + filename
             self.assertIn(f'href="shadowrocket://install?module={remote}"', unquote(page))
@@ -134,6 +136,7 @@ class InstallerTests(unittest.TestCase):
         with ZipFile(BytesIO(assets[installer.APPLE_PACKAGE])) as archive:
             self.assertEqual(archive.namelist(), ["Modules/LimbusStory-Direct-Apple.module",
                                                   "Modules/LimbusStory-Direct-Native.module",
+                                                  "Modules/LimbusStory-Direct-Compat.module",
                                                   installer.APPLE_GUIDE])
             for name in archive.namelist():
                 folder = dev.ROOT if name.startswith("Modules/") else dev.ROOT / "installer"

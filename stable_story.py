@@ -12,7 +12,7 @@ from urllib.request import Request, urlopen
 from zipfile import ZipFile, ZipInfo
 
 from build_story import ARCHIVE, MANIFEST, load_manifest, require, verified_files
-from verify_story import FILES, LEGACY_FILES, fingerprints, release_files
+from verify_story import FILES, LAYOUTS, fingerprints, release_files
 
 TITLE = "Story V2.2 backups (managed draft)"
 TAG = "story-v22-backups"
@@ -43,7 +43,7 @@ def filename(data):
 def unpack(data: bytes, key: str, site: Path):
     require(filename(data) == key and 0 < len(data) <= LIMIT, "Backup digest or size mismatch")
     with ZipFile(BytesIO(data)) as z:
-        require(z.namelist() in ([*FILES, "report.json"], [*LEGACY_FILES, "report.json"]) and
+        require(any(z.namelist() == [*layout, "report.json"] for layout in LAYOUTS) and
                 sum(item.file_size for item in z.infolist()) <= LIMIT, "Invalid backup contents")
         report = json.loads(z.read("report.json"))
         paths = release_files(report["files"])

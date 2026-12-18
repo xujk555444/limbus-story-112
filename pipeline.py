@@ -12,7 +12,7 @@ from urllib.error import HTTPError
 from build_story import require
 from quality_story import summary
 from stable_story import Vault, pack
-from sync_story import LATEST, SITE, latest, stage, fetch
+from sync_story import LATEST, SITE, latest, stage, fetch, restore_installer
 from verify_story import FILES, verify
 
 
@@ -70,13 +70,13 @@ def finish(vault):
     promote(vault, verify(SITE, report["files"]))
 
 
-def queue(vault, site, report):
-    require(report["files"].keys() == set(FILES), "New releases must include both direct profiles")
+def queue(vault, site, report, *, hold=False):
+    require(report["files"].keys() == set(FILES), "New releases must include all installer profiles")
     show(report, new_build=True)
     key = vault.upload(pack(site, report))
     item = {"key": key, "version": report["version"], "source": report["source"],
             "index": report["files"]["index.html"]["sha256"],
-            "coverage": report["audit"]["coverage"], "hold": False}
+            "coverage": report["audit"]["coverage"], "hold": hold}
     # Prove the draft can be downloaded and restored before letting Pages change.
     require(read_report(vault, item) == report, "Backup round trip mismatch")
     vault.save(pending=item)
@@ -94,6 +94,10 @@ def prepare(vault, site, mode):
         require(slot <= len(stable), "Selected backup slot is empty")
         record = stable[slot - 1]
         report = vault.read(record, site)
+        refreshed = restore_installer(site, report)
+        if refreshed["files"] != report["files"]:
+            note(f"恢复第 {slot} 份已验证资源，继续使用当前安装页与模块。线上核验成功后锁定。")
+            return queue(vault, site, refreshed, hold=True)
         show(report)
         vault.save(pending={**record, "hold": True})
         note(f"准备恢复第 {slot} 份已验证备份，成功后锁定版本。")
@@ -103,6 +107,11 @@ def prepare(vault, site, mode):
     if pending and (mode in ("schedule", "check") or (mode == "push" and pending["hold"])):
         note("上一次发布尚未确认，优先复核同一候选包。")
         report = vault.read(pending, site)
+        refreshed = restore_installer(site, report)
+        if refreshed["files"] != report["files"]:
+            require(mode != "check", "Pending installer is obsolete. Resume on the next schedule.")
+            note("沿用待确认的资源，更新已过期的安装页与模块。")
+            return queue(vault, site, refreshed, hold=pending["hold"])
         show(report)
         try:
             attempts = verify(SITE, report["files"], delays=(30, 90, 180) if mode == "check" else ())

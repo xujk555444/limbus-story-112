@@ -8,7 +8,7 @@ from unittest.mock import patch
 from zipfile import ZipFile
 
 import build_story as build
-from verify_story import LEGACY_FILES, LIMITS, fingerprints, verify
+from verify_story import AB_FILES, LEGACY_FILES, LIMITS, fingerprints, verify
 
 
 class VerifyTests(unittest.TestCase):
@@ -47,13 +47,17 @@ class VerifyTests(unittest.TestCase):
     def test_legacy_readback_and_reject_partial_module_migration(self):
         legacy = {name: self.expected[name] for name in LEGACY_FILES}
         profiles = self.expected.keys() - legacy.keys()
-        self.assertEqual(profiles, {"LimbusStory-Direct-Apple.module", "LimbusStory-Direct-Native.module"})
+        self.assertEqual(profiles, {"LimbusStory-Direct-Apple.module", "LimbusStory-Direct-Native.module",
+                                    "LimbusStory-Direct-Compat.module"})
         for name in profiles:
             with self.assertRaises(ValueError):
                 verify(self.url, {**legacy, name: self.expected[name]})
         self.open.assert_not_called()
         self.assertEqual(verify(self.url, legacy), 1)
         self.assertEqual(self.requested, list(LEGACY_FILES))
+        self.requested.clear()
+        self.assertEqual(verify(self.url, {k: self.expected[k] for k in AB_FILES}), 1)
+        self.assertEqual(self.requested, list(AB_FILES))
         path = self.site / "LimbusStory-Direct-Apple.module"
         path.write_bytes(b"bad")
         with self.assertRaisesRegex(RuntimeError, "SHA-256"):
