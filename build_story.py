@@ -39,7 +39,7 @@ def serialize(data):
 
 
 def edit_dialogue(name, raw, counts):
-    if not TARGET.fullmatch(name):
+    if not TARGET.fullmatch(name) or name.startswith("RPGSystem/JP_rpg-loc-dialogue-choice-"):
         return raw
     data = json.loads(raw.decode("utf-8-sig"), object_pairs_hook=unique_object)
     changed = False
@@ -50,16 +50,19 @@ def edit_dialogue(name, raw, counts):
             text = item.get(field)
             if not isinstance(text, str) or not text.strip() or EXCLUDED.search(text):
                 continue
-            visible = FORMATTING.sub("", text)
+            visible = FORMATTING.sub("", text) if "<" in text else text
             if not HAN.search(visible):
                 continue
-            # Match the original JavaScript's sequential floating-point addition.
-            width = 0
-            for character in visible:
-                width += 0.55 if ord(character) < 128 else 1
-            if width > 54:
-                continue
-            percent = 112 if width <= 32 else 108 if width <= 44 else 104
+            # Each character contributes at most one unit. Only longer lines need a scan.
+            percent = 112
+            if len(visible) > 32:
+                # Match the original JavaScript's sequential floating-point addition.
+                width = 0
+                for character in visible:
+                    width += 0.55 if character.isascii() else 1
+                if width > 54:
+                    continue
+                percent = 112 if width <= 32 else 108 if width <= 44 else 104
             item[field] = f"<size={percent}%>{text}</size>"
             counts[percent] += 1
             changed = True

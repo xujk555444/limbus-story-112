@@ -119,6 +119,44 @@ class QualityTests(unittest.TestCase):
         self.assertTrue(any("RPG 旁白" in msg for msg in result["warnings"]))
         self.assertIn("需留意", summary(result))
 
+    def test_choice_file_stays_byte_identical_even_with_nested_texts(self):
+        self.entries[CHOICE] = data({"text": "选项", "texts": [{"text": "嵌套候选"}]})
+        files = self.rebuild()
+        self.assertEqual(files[CHOICE], self.entries[CHOICE])
+        report = audit(self.src, self.dst)
+        self.assertEqual(report["unknown"], [CHOICE])
+        self.assertEqual(report["categories"]["dialogue"]["enlarged"], 1)
+        self.assertIn(CHOICE, report["story_files"])
+        # A rebuilt manifest must not hide even a whitespace change in a choice file.
+        write_pack(self.dst, {**files, CHOICE: files[CHOICE] + b"\n"})
+        with self.assertRaisesRegex(ValueError, "Choice"):
+            audit(self.src, self.dst)
+
+    def test_report_concentrated_kana_without_quoting_or_changing_text(self):
+        self.entries[STORY] = data(*({"content": "<テスト物語>"} for _ in range(6)))
+        self.entries[DIALOGUE] = data({"texts": [{"text": "<ruby=テスト>注音</ruby>し協会"}] * 6})
+        self.entries[NARRATION] = data({"texts": [{"text": "テスト"}] + [{"text": "旁白"}] * 6})
+        self.rebuild()
+        result = audit(self.src, self.dst)
+        self.assertEqual(result["kana_review"], {STORY: {"hits": 6, "total": 6}})
+        self.assertIn("假名", summary(result))
+        self.assertNotIn("テスト", summary(result))
+        self.assertEqual(result["categories"]["story"]["enlarged"], 6)
+        self.assertEqual(audit(self.src, self.dst, result)["warnings"], [])
+        # Backups made before this check still have to render during recovery.
+        result.pop("kana_review")
+        self.assertIn("剧情大字", summary(result))
+
+    def test_mixed_width_keeps_sequential_rounding(self):
+        # Twenty ASCII characters after 21 Han characters sum to just over 32.
+        self.entries[STORY] = data({"content": "字" * 21 + "A" * 20},
+                                   {"content": "A" * 20 + "字" * 21})
+        files = self.rebuild()
+        values = [row["content"] for row in json.loads(files[STORY])["dataList"]]
+        self.assertTrue(values[0].startswith("<size=108%>"))
+        self.assertTrue(values[1].startswith("<size=112%>"))
+        audit(self.src, self.dst)
+
 
 if __name__ == "__main__":
     unittest.main()

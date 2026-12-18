@@ -14,6 +14,14 @@ from build_story import (ARCHIVE, MANIFEST, PREFIX, digest, load_manifest, requi
 # Keep the approved scope independent of the builder, including its width boundaries.
 STORY = re.compile(r"StoryData/[^/]+\.json")
 RPG = re.compile(r"RPGSystem/JP_rpg-loc-(dialogue|narration)-[^/]+\.json")
+CHOICE = re.compile(r"RPGSystem/JP_rpg-loc-dialogue-choice-[^/]*\.json")
+STYLE = re.compile(r"</?(?:color|b|i)(?:=[^>]*)?>", re.I)
+HAN = re.compile(r"[\u3400-\u9fff]")
+RUBY = re.compile(r"</?ruby\b", re.I)
+SIZE = re.compile(r"</?size\b", re.I)
+PLACEHOLDER = re.compile(r"\{[^}]*\}")
+KANA = re.compile(r"[\u3041-\u3096\u30a1-\u30fa]")
+RUBY_TAG = re.compile(r"<ruby\b[^<>]*>", re.I)
 POSSIBLE_STORY = re.compile(
     r"(?:^|/)(?:story|dialogue|narration|cutscene)[^/]*/|storydata|rpg-loc-(?:dial|narr)", re.I)
 METADATA = {"id", "d", "title", "place", "model", "teller"}
@@ -23,16 +31,17 @@ SKIPS = {"long": "超长", "newline": "手动换行", "ruby": "注音", "size": 
 
 
 def _classify(text):
-    visible = re.sub(r"</?(?:color|b|i)(?:=[^>]*)?>", "", text, flags=re.I)
-    if not re.search(r"[\u3400-\u9fff]", visible):
+    visible = STYLE.sub("", text) if "<" in text else text
+    if not HAN.search(visible):
         return None
     if "\n" in text or "\r" in text:
         return "newline"
-    if re.search(r"</?ruby\b", text, re.I):
-        return "ruby"
-    if re.search(r"</?size\b", text, re.I):
-        return "size"
-    if re.search(r"\{[^}]*\}", text):
+    if "<" in text:
+        if RUBY.search(text):
+            return "ruby"
+        if SIZE.search(text):
+            return "size"
+    if "{" in text and PLACEHOLDER.search(text):
         return "placeholder"
     # Sequential addition preserves V2.1's rounding for mixed Chinese and ASCII.
     width = 0
@@ -60,7 +69,7 @@ def _fields(rows, name, category, unknown):
                     yield item, "text"
                 else:
                     unknown.add(name)
-        elif not (name.startswith("RPGSystem/JP_rpg-loc-dialogue-choice-") and "text" in row):
+        else:
             unknown.add(name)
 
 
@@ -79,15 +88,28 @@ def _compare(name, original, published, category, unknown, outcomes):
     source, result = _read(original), _read(published)
     require(isinstance(source, dict) and isinstance(source.get("dataList"), list),
             f"Invalid dataList in {name}")
+    if CHOICE.fullmatch(name):
+        require(original == published, f"Choice file changed in {name}")
+        for row in source["dataList"]:
+            require(isinstance(row, dict), f"Invalid choice row in {name}")
+            if "texts" in row or not isinstance(row.get("text"), str):
+                unknown.add(name)
+        return 0, 0
     require(isinstance(result, dict) and isinstance(result.get("dataList"), list),
             f"Missing output dataList in {name}")
     src = _fields(source["dataList"], name, category, unknown)
     dst = _fields(result["dataList"], name, category, unknown)
+    hits = total = 0
     for (before, key), (after, _) in zip(src, dst, strict=True):
         text = before[key]
         if not isinstance(text, str):
             unknown.add(name)
             continue
+        if text.strip():
+            total += 1
+            # Strip pronunciation attributes only. Angle brackets also delimit actual dialogue.
+            if KANA.search(text) and len(KANA.findall(RUBY_TAG.sub("", text))) >= 3:
+                hits += 1
         kind = _classify(text)
         if kind is None:
             continue
@@ -101,6 +123,7 @@ def _compare(name, original, published, category, unknown, outcomes):
                 f"Missing or incorrect size tag in {name}")
         after[key] = value[len(prefix):-len(suffix)]
     require(_same(source, result), f"Unexpected translation, formatting or structure change in {name}")
+    return hits, total
 
 
 def _stats(outcomes):
@@ -128,6 +151,7 @@ def audit(source: Path, output: Path, previous: dict | None = None) -> dict:
         originals = dict(verified_files(source / ARCHIVE, expected))
         files, changed = len(originals), 0
         targets, unknown = set(), set()
+        kana_review = {}
         sections = {k: Counter() for k in CATEGORIES}
         for name, raw in verified_files(output / ARCHIVE, actual):
             require(name in originals, f"Unexpected file {name}")
@@ -136,7 +160,9 @@ def audit(source: Path, output: Path, previous: dict | None = None) -> dict:
             if STORY.fullmatch(name) or rpg:
                 targets.add(name)
                 section = rpg[1] if rpg else "story"
-                _compare(name, original, raw, section, unknown, sections[section])
+                hits, total = _compare(name, original, raw, section, unknown, sections[section])
+                if hits >= 5 and hits * 2 >= total:
+                    kana_review[name] = {"hits": hits, "total": total}
                 if raw != original:
                     changed += 1
                     expected["Files"][PREFIX + name].update(Hash=digest(raw), Size=len(raw))
@@ -157,11 +183,14 @@ def audit(source: Path, output: Path, previous: dict | None = None) -> dict:
     prior = set(baseline.get("story_files", targets))
     report.update(files=files, changed_files=changed, story_files=sorted(targets),
                   added=sorted(targets - prior), removed=sorted(prior - targets),
-                  unknown=sorted(unknown), warnings=warnings,
+                  unknown=sorted(unknown), warnings=warnings, kana_review=kana_review,
                   excluded={k: totals[k] for k in SKIPS},
                   categories={k: _stats(v) for k, v in sections.items()})
     if unknown:
         warnings.append(f"发现 {len(unknown)} 个可能含未识别剧情结构的文件，请查看报告中的 unknown")
+    new_kana = kana_review.keys() - (baseline.get("kana_review") or {}).keys()
+    if new_kana:
+        warnings.append(f"发现 {len(new_kana)} 个新增或首次记录的假名集中剧情文件，请核对上游文本。")
     _trends("总体", report, baseline, warnings)
     for key, label in CATEGORIES.items():
         _trends(label, report["categories"][key], baseline.get("categories", {}).get(key, {}), warnings)
@@ -175,7 +204,7 @@ def summary(report: dict) -> str:
         f'资源共 {report["files"]:,} 个文件，调整 {report["changed_files"]:,} 个。'
         f'与基线相比，剧情文件新增 {len(report["added"])} 个，移除 {len(report["removed"])} 个。',
         "",
-        "| 范围 | 含汉字条目 | 放大 | 覆盖率 | 112% | 108% | 104% |",
+        "| 范围 | 含汉字条目 | 放大 | 字号覆盖率 | 112% | 108% | 104% |",
         "|---|---:|---:|---:|---:|---:|---:|",
     ]
     for label, stats in [("合计", report)] + [(v, report["categories"][k]) for k, v in CATEGORIES.items()]:
@@ -185,6 +214,12 @@ def summary(report: dict) -> str:
     lines.extend(["", "保留原排版的条目包括 " +
                   "、".join(f'{label} {report["excluded"][k]:,} 条' for k, label in SKIPS.items()) + "。",
                   "", "译文、字号标签、特殊排版、非剧情文件及资源清单核验通过。"])
+    if review := report.get("kana_review"):
+        lines.extend(["", f"#### 需核对上游原文的剧情文件（{len(review)} 个）",
+                      "下列文件中，至少一半的非空正文各含 3 个或更多假名，且命中不少于 5 条。"
+                      "字号覆盖率不代表汉化完成度，也无法据此判断游戏是否调用该文件。"])
+        for name, item in sorted(review.items())[:5]:
+            lines.append(f'- `{name}`　{item["hits"]}/{item["total"]} 条')
     if report["warnings"]:
         lines.extend(["", "#### 需留意", ""])
         lines.extend("- " + text for text in report["warnings"])
