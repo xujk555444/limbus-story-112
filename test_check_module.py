@@ -28,6 +28,23 @@ hostname = %APPEND% a.example
 
 
 class DirectChecks(unittest.TestCase):
+    @patch("check_direct.socket.create_connection")
+    @patch("check_direct.http.client.HTTPSConnection")
+    def test_address_list_redirect_or_invalid_certificate_stops_before_service_probe(self, connection, probe):
+        stream = connection.return_value.getresponse
+        stream.return_value.__enter__.return_value.status = 302
+        with self.assertRaisesRegex(ValueError, "302"):
+            check_direct.main()
+        connection.assert_called_once()
+        self.assertEqual(connection.call_args.args[0], "www.gstatic.com")
+        self.assertEqual(len(connection.call_args.kwargs["context"].get_ca_certs()), 4)
+        connection.reset_mock()
+        stream.side_effect = ssl.SSLCertVerificationError("untrusted")
+        with self.assertRaises(ssl.SSLCertVerificationError):
+            check_direct.main()
+        connection.assert_called_once()
+        probe.assert_not_called()
+
     def test_public_route_rejects_wildcards_split_destinations_and_customer_ranges(self):
         address = IPv4Address("74.125.140.95")
         raw = Path(check_direct.__file__).with_name(check_direct.COMPAT_PROFILE).read_bytes()

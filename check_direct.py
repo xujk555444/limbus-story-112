@@ -1,4 +1,5 @@
 """Check the released C profile using only Google's public, unauthenticated data."""
+from contextlib import closing
 from hashlib import sha256
 import http.client
 from ipaddress import IPv4Address, IPv4Network
@@ -7,8 +8,6 @@ from pathlib import Path
 import re
 import socket
 import ssl
-from urllib.error import HTTPError, URLError
-from urllib.request import ProxyHandler, build_opener
 
 from check_module import rules
 from package_installer import COMPAT_PROFILE
@@ -44,16 +43,21 @@ def service_address(address, google, cloud):
     return any(address in net for net in owned) and not any(address in net for net in rented)
 
 
-def public(url):
+def address_list(ctx, name):
+    # No redirects, proxy settings, system roots or user credentials.
     for attempt in range(2):
         try:
-            with build_opener(ProxyHandler({})).open(url, timeout=12) as response:
-                data = response.read(2**20 + 1)
-                if response.geturl() != url or response.status != 200 or not 0 < len(data) <= 2**20:
-                    raise ValueError("Google 公开资料响应异常")
-                return data
-        except URLError as exc:
-            if attempt or isinstance(exc, HTTPError) or isinstance(exc.reason, ssl.SSLCertVerificationError):
+            with closing(http.client.HTTPSConnection("www.gstatic.com", timeout=12, context=ctx)) as conn:
+                conn.request("GET", f"/ipranges/{name}.json", headers={"Accept": "application/json"})
+                with conn.getresponse() as response:
+                    if response.status != 200:
+                        raise ValueError(f"Google 地址清单响应异常，HTTP {response.status}")
+                    data = response.read(2**20 + 1)
+                    if not 0 < len(data) <= 2**20:
+                        raise ValueError("Google 地址清单大小异常")
+                    return json.loads(data)
+        except (OSError, http.client.HTTPException) as exc:
+            if attempt or isinstance(exc, ssl.SSLCertVerificationError):
                 raise
 
 
@@ -71,12 +75,11 @@ def google_context():
 
 def main():
     address = route(Path(__file__).with_name(COMPAT_PROFILE).read_bytes())
-    ranges = [json.loads(public(f"https://www.gstatic.com/ipranges/{name}.json"))
-              for name in ("goog", "cloud")]
+    ctx = google_context()
+    ranges = [address_list(ctx, name) for name in ("goog", "cloud")]
     if not service_address(address, *ranges):
         raise ValueError("地址不在 Google 服务范围，停止连接")
     print(f"{address} 属于 Google 服务地址，已排除 Google Cloud 客户网段。")
-    ctx = google_context()
     for host in HOSTS:
         with socket.create_connection((str(address), 443), timeout=10) as sock, \
                 ctx.wrap_socket(sock, server_hostname=host) as tls:
