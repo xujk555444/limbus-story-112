@@ -13,6 +13,7 @@ from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 import build_story
+from package_installer import ALIAS, APPLE_PROFILES, MODULE
 from quality_story import audit
 from verify_story import fingerprints
 
@@ -115,7 +116,7 @@ def build_site(source, site, marker, version, stamp, template, previous):
     # Freeze V2.1's launch snapshot when rebuilding that exact upstream release.
     if marker in template:
         preserve_launch_files(target)
-    for name in ("LimbusStory-Direct-v2.module", "LimbusCompanyIOSLocalization-direct.module"):
+    for name in (MODULE, ALIAS, *APPLE_PROFILES):
         shutil.copyfile(ROOT / name, site / name)
     # Stamp the paired release, never a live 'latest' lookup that could outpace deployment.
     page = MARKER.sub(marker, template).replace(

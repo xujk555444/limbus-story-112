@@ -1,4 +1,4 @@
-"""Read the five published files back from their normal Pages URLs."""
+"""Read every published file back from its normal Pages URL."""
 import hashlib
 from http.client import HTTPException
 from pathlib import Path
@@ -10,21 +10,35 @@ from zipfile import BadZipFile
 from zlib import error as ZlibError
 
 import build_story as build
+from package_installer import APPLE_PROFILES
 
 
 LIMITS = {
     "index.html": 1 << 20,
     "LimbusStory-Direct-v2.module": 1 << 20,
     "LimbusCompanyIOSLocalization-direct.module": 1 << 20,
+    **dict.fromkeys(APPLE_PROFILES, 64 << 10),
     "download/" + build.MANIFEST: 8 << 20,
     "download/" + build.ARCHIVE: 32 << 20,
 }
+LEGACY_FILES = tuple(name for name in LIMITS if name not in APPLE_PROFILES)
+FILES = tuple(LIMITS)
 
 
-def fingerprints(site: Path) -> dict:
+def release_files(expected):
+    """Allow only complete releases, including the original five-file backups."""
+    if isinstance(expected, dict):
+        for paths in (FILES, LEGACY_FILES):
+            if expected.keys() == set(paths):
+                return paths
+    raise ValueError("发布文件清单不完整")
+
+
+def fingerprints(site: Path, paths=FILES) -> dict:
     """Record the exact bytes staged for release, ignoring unrelated files."""
     result = {}
-    for name, limit in LIMITS.items():
+    for name in paths:
+        limit = LIMITS[name]
         with (site / name).open("rb") as stream:
             raw = stream.read(limit + 1)
         if not 0 < len(raw) <= limit:
@@ -37,7 +51,7 @@ def _readback(site_url, expected):
     # A socket timeout alone cannot stop a slow trickle of small chunks.
     deadline = time.monotonic() + 60
     with tempfile.TemporaryDirectory() as temp:
-        for name in LIMITS:
+        for name in release_files(expected):
             entry = expected[name]
             size = entry["size"]
             request = Request(site_url.rstrip("/") + "/" + name,
@@ -59,13 +73,12 @@ def _readback(site_url, expected):
                 (Path(temp) / Path(name).name).write_bytes(data)
         manifest = build.load_manifest(Path(temp) / build.MANIFEST)
         count = sum(1 for _ in build.verified_files(Path(temp) / build.ARCHIVE, manifest))
-        print(f"线上五个文件的大小和 SHA-256 一致，清单与语言包内 {count} 个文件逐一匹配。")
+        print(f"线上 {len(expected)} 个文件的大小和 SHA-256 一致，清单与语言包内 {count} 个文件逐一匹配。")
 
 
 def verify(site_url: str, expected: dict, delays=(30, 90, 180)) -> int:
     """Return the successful attempt number. Never mix files from different attempts."""
-    if not isinstance(expected, dict) or expected.keys() != LIMITS.keys():
-        raise ValueError("发布文件清单不完整")
+    release_files(expected)
     for name, entry in expected.items():
         if (not isinstance(entry, dict) or type(entry.get("size")) is not int
                 or not 0 < entry["size"] <= LIMITS[name]

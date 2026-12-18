@@ -67,18 +67,19 @@ footer a{color:inherit}
   </details>
   <noscript>
     <p>脚本未启用，请按版本选择。下方大按钮和地址是原 V2.1。</p>
-    <p><a href="shadowrocket://install?module=https%3A%2F%2Fraw.githubusercontent.com%2Fxujk555444%2Flimbus-story-112%2Frefs%2Fheads%2Fmain%2FLimbusStory-Direct-Apple.module">安装 A · Apple 直连</a>　<a href="shadowrocket://install?module=https%3A%2F%2Fraw.githubusercontent.com%2Fxujk555444%2Flimbus-story-112%2Frefs%2Fheads%2Fmain%2FLimbusStory-Direct-Native.module">安装 B · 纯直连</a></p>
+    <p><a href="shadowrocket://install?module=https%3A%2F%2Fxujk555444.github.io%2Flimbus-story-112%2FLimbusStory-Direct-Apple.module">安装 A.1 · Apple 直连</a>　<a href="shadowrocket://install?module=https%3A%2F%2Fxujk555444.github.io%2Flimbus-story-112%2FLimbusStory-Direct-Native.module">安装 B.1 · 纯直连</a></p>
   </noscript>
   <a class="go" id="open-shadowrocket" href="shadowrocket://install?module=https%3A%2F%2Fxujk555444.github.io%2Flimbus-story-112%2FLimbusStory-Direct-v2.module">
     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M8 16c-3-2 2-12 13-13 0 11-10 16-13 13Z"/><path d="m10 9-4 .5L3 13l5 .3M15 14l-.5 4-3.5 3-.3-5M6 17l-3 4 4-2"/><circle cx="15.5" cy="8.5" r="1.7"/></svg>
     <span id="install-label">用 Shadowrocket 安装</span>
   </a>
   <details id="manual">
-    <summary>没有跳转？手动添加模块</summary>
+    <summary>没有跳转或下载超时？</summary>
     <p>请用 Safari 打开本页。也可复制地址，到「配置 → 模块 → ＋」粘贴。</p>
     <button type="button" id="copy" hidden>复制模块地址</button>
     <p id="feedback" role="status"></p>
     <textarea id="module" rows="3" aria-label="模块下载地址" readonly spellcheck="false">https://xujk555444.github.io/limbus-story-112/LimbusStory-Direct-v2.module</textarea>
+    <p>小火箭提示 TLS 错误时，可用 Safari <a id="save-module" href="https://xujk555444.github.io/limbus-story-112/LimbusStory-Direct-v2.module" download>下载本版模块</a>。在「文件」中将它移到「iCloud 云盘 → Shadowrocket → Modules」，回小火箭启用并重新使用配置。</p>
   </details>
 </section>
 
@@ -95,7 +96,7 @@ footer a{color:inherit}
   <details id="login-help">
     <summary>点 Apple 登录后又回到登录界面？</summary>
     <p>先退出游戏，停用旧汉化，试<a href="?install=apple">安装 A · Apple 直连</a>。如果 A 仍失败，停用 A 后再单独试<a href="?install=native">安装 B · 纯直连</a>。</p>
-    <p>切换后重新使用配置并重连。若两版均失败，暂时停用汉化模块，在同一网络下对照。无需清除游戏数据或解绑账号。</p>
+    <p>只开一个版本，重新使用配置并重连。A.1 和 B.1 已补上登录分流。若仍循环，查看小火箭「数据 → 代理」里最新的 www.googleapis.com 记录，应为 DIRECT。游客进大厅不代表原账号已登录，不要在游客账号上绑定 Apple。</p>
     <p><a href="?install=1">重新安装原 V2.1 直连版</a></p>
   </details>
   <details>
@@ -122,10 +123,11 @@ const direct = install === 'apple' || install === 'native';
 const link = document.getElementById('open-shadowrocket');
 if (direct) {
   const apple = install === 'apple';
-  const variant = apple ? 'A' : 'B';
+  const variant = apple ? 'A.1' : 'B.1';
   const name = apple ? 'Apple 直连' : '纯直连';
   const file = apple ? 'LimbusStory-Direct-Apple.module' : 'LimbusStory-Direct-Native.module';
-  field.value = 'https://raw.githubusercontent.com/xujk555444/limbus-story-112/refs/heads/main/' + file;
+  field.value = 'https://xujk555444.github.io/limbus-story-112/' + file;
+  document.getElementById('save-module').href = field.value;
   link.href = 'shadowrocket://install?module=' + encodeURIComponent(field.value);
   document.title = name + ' · 边狱巴士剧情大字版';
   document.getElementById('version').textContent = '模块 V2.2' + variant;

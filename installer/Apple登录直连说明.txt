@@ -8,6 +8,9 @@ V2.2A.1 和 V2.2B.1 已补上 www.googleapis.com 的精确直连。原来安装�
 A 版　https://xujk555444.github.io/limbus-story-112/?install=apple
 B 版　https://xujk555444.github.io/limbus-story-112/?install=native
 
+两版已改用安装页所在的下载站。若旧模块更新时报 TLS 错误或超时，请点上面的安装链接重新导入，停用旧地址的模块。
+如小火箭仍下载失败，展开页面的「没有跳转或下载超时？」，用 Safari 下载本版模块，再按下方第 2 步放入 Modules。
+
 A 版文件　Modules/LimbusStory-Direct-Apple.module
 B 版文件　Modules/LimbusStory-Direct-Native.module
 

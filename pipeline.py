@@ -13,7 +13,7 @@ from build_story import require
 from quality_story import summary
 from stable_story import Vault, pack
 from sync_story import LATEST, SITE, latest, stage, fetch
-from verify_story import verify
+from verify_story import FILES, verify
 
 
 def today():
@@ -71,6 +71,7 @@ def finish(vault):
 
 
 def queue(vault, site, report):
+    require(report["files"].keys() == set(FILES), "New releases must include both direct profiles")
     show(report, new_build=True)
     key = vault.upload(pack(site, report))
     item = {"key": key, "version": report["version"], "source": report["source"],
@@ -170,7 +171,7 @@ def prepare(vault, site, mode):
             else:
                 if vault.state["checked"] != today():
                     vault.save(checked=today())
-                note("五份文件与线上一致，跳过重复部署。")
+                note(f"{len(report['files'])} 份文件与线上一致，跳过重复部署。")
                 describe(vault)
                 return False
         vault.save(pending={**active, "hold": False})

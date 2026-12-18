@@ -100,3 +100,9 @@ Python 3.14.0 配套的 zlib-ng 也能原样重封三份备份。若从上游重
 [一键安装页部署](https://github.com/xujk555444/limbus-story-112/actions/runs/50288272773)已通过 49 项测试和线上回读。原 A、原 B 和停用汉化时都出现 Apple 登录循环。真机的 Apple 账户主机命中直连，随后 `www.googleapis.com` 落到了主配置的 `DOMAIN-KEYWORD,google,PROXY`。这是确定存在的规则缺口。游客进入游戏无法证明原账号已恢复。
 
 [Firebase iOS SDK 的默认主机](https://github.com/firebase/firebase-ios-sdk/blob/12a51c1063b069820d4b28942d4bf436aa642204/FirebaseAuth/Sources/Swift/Backend/IdentityToolkitRequest.swift)包括 `www.googleapis.com`，与独立的令牌刷新域名不同。A.1 和 B.1 增加这一精确域名的直连规则，保留原有安装链接和其他域名策略。检查两个身份服务域名都不会被解密或转发。后续以设备新记录的匹配结果、原账号进度及重开后的登录状态验收。
+
+### 第八轮 · 小火箭下载超时与 TLS 错误
+
+[认证分流修复](https://github.com/xujk555444/limbus-story-112/actions/runs/50293286297)通过 50 项测试。电脑能从 GitHub Raw 下载到两个新版本，手机导入时报告超时和 TLS 错误，不能认定新规则已经生效。
+
+将 A.1 和 B.1 的下载地址改到 V2.1 已使用的 Pages 域名。保留一键安装参数，增加 Safari 直接保存的后备入口。新备份和线上校验从五份扩展到七份文件，旧包按原布局恢复。原有两个 V2.1 模块、清单和语言包不因本次更换入口而变更。恢复历史站点时，早于本轮的站点归档不含 A/B 文件。

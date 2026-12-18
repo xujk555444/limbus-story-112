@@ -12,22 +12,23 @@ from urllib.request import Request, urlopen
 from zipfile import ZipFile, ZipInfo
 
 from build_story import ARCHIVE, MANIFEST, load_manifest, require, verified_files
-from verify_story import fingerprints
+from verify_story import FILES, LEGACY_FILES, fingerprints, release_files
 
 TITLE = "Story V2.2 backups (managed draft)"
 TAG = "story-v22-backups"
 BUNDLE = re.compile(r"story22-[0-9a-f]{64}\.zip")
-FILES = ("index.html", "LimbusStory-Direct-v2.module", "LimbusCompanyIOSLocalization-direct.module",
-         "download/manifest.json", "download/localize_jp.zip")
 LIMIT = 48 << 20
 
 
 def pack(site: Path, report: dict):
-    """Archive only the five public files and their private quality report."""
+    """Preserve the exact file order of both current and historical releases."""
+    paths = release_files(report["files"])
+    require(all(not (site / path).exists() for path in FILES if path not in paths),
+            "Unreported release file")
     buf = BytesIO()
     metadata = json.dumps(report, sort_keys=True, ensure_ascii=False).encode()
     with ZipFile(buf, "w") as z:
-        for path in (*FILES, "report.json"):
+        for path in (*paths, "report.json"):
             entry = ZipInfo(path)
             # Match the existing Linux archives even when rebuilding on Windows.
             entry.create_system = 3
@@ -42,13 +43,15 @@ def filename(data):
 def unpack(data: bytes, key: str, site: Path):
     require(filename(data) == key and 0 < len(data) <= LIMIT, "Backup digest or size mismatch")
     with ZipFile(BytesIO(data)) as z:
-        require(z.namelist() == [*FILES, "report.json"] and
+        require(z.namelist() in ([*FILES, "report.json"], [*LEGACY_FILES, "report.json"]) and
                 sum(item.file_size for item in z.infolist()) <= LIMIT, "Invalid backup contents")
-        (site / "download").mkdir(parents=True, exist_ok=False)
-        for path in FILES:
-            (site / path).write_bytes(z.read(path))
         report = json.loads(z.read("report.json"))
-    require(fingerprints(site) == report["files"], "Backup does not match verified report")
+        paths = release_files(report["files"])
+        require(z.namelist() == [*paths, "report.json"], "Backup layout differs from report")
+        (site / "download").mkdir(parents=True, exist_ok=False)
+        for path in paths:
+            (site / path).write_bytes(z.read(path))
+    require(fingerprints(site, paths) == report["files"], "Backup does not match verified report")
     directory = site / "download"
     count = sum(1 for _ in verified_files(directory / ARCHIVE, load_manifest(directory / MANIFEST)))
     require(count == report["audit"]["files"], "Backup file count mismatch")

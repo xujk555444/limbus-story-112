@@ -99,8 +99,9 @@ class InstallerTests(unittest.TestCase):
         self.assertIn(f'>{module}</textarea>', page)
         for mode, filename in zip(("apple", "native"), installer.APPLE_PROFILES, strict=True):
             self.assertIn(f'href="?install={mode}"', page)
-            remote = "https://raw.githubusercontent.com/xujk555444/limbus-story-112/refs/heads/main/" + filename
+            remote = sync_story.SITE + filename
             self.assertIn(f'href="shadowrocket://install?module={remote}"', unquote(page))
+        self.assertNotIn("raw.githubusercontent.com", unquote(page))
         self.assertNotIn("/new/main?filename=", page)
 
     def test_module_aliases_and_direct_downloads(self):

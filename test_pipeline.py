@@ -301,6 +301,25 @@ class Lifecycle(unittest.TestCase):
         self.assertTrue(self.run_mode("push"))
         self.assertEqual(self.state["pending"]["key"], self.state["stable"][0]["key"])
 
+    def test_old_backups_restore_exactly_and_new_releases_require_both_profiles(self):
+        self.deploy("push")
+        site = self.root / "original"
+        report = self.v.read(self.state["stable"][0], site)
+        for name in ("LimbusStory-Direct-Apple.module", "LimbusStory-Direct-Native.module"):
+            self.assertEqual((site / name).read_bytes(), (sync.ROOT / name).read_bytes())
+            del report["files"][name]
+            with self.assertRaises(ValueError):
+                p.queue(self.v, site, report)
+            with self.assertRaises(ValueError):
+                stable.pack(site, report)
+            (site / name).unlink()
+        raw = stable.pack(site, report)
+        old = self.root / "legacy"
+        self.assertEqual(stable.unpack(raw, stable.filename(raw), old), report)
+        self.assertEqual(stable.pack(old, report), raw)
+        self.assertEqual({f.relative_to(old).as_posix() for f in old.rglob("*") if f.is_file()},
+                         set(stable.LEGACY_FILES))
+
     def test_backup_key_is_reproducible_on_windows_and_linux(self):
         self.deploy("push")
         key = self.state["stable"][0]["key"]
