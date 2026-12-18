@@ -54,6 +54,39 @@ async (page) => {
     assert(await summary.evaluate(el=>el.parentElement.open),'summary does not open')
     await summary.click()
   }
+  // Record only the final OS handoff in this local preview. Never open a native app during QA.
+  const instrument = async route => {
+    const res = await route.fetch()
+    const html = await res.text()
+    const call = 'location.href = link.href;'
+    assert(html.split(call).length === 2, 'unexpected handoff implementation')
+    await route.fulfill({response:res, body:html.replace(call,'(window.launches ||= []).push(link.href);')})
+  }
+  await page.route(base+'**',instrument)
+  const profiles = [['apple','Apple','A'],['native','Native','B'],['1','v2','V2.1']]
+  for(const [query,variant,version] of profiles){
+    const source=variant==='v2'?url:'https://raw.githubusercontent.com/xujk555444/limbus-story-112/refs/heads/main/LimbusStory-Direct-'+variant+'.module'
+    const expected='shadowrocket://install?module='+encodeURIComponent(source)
+    await page.goto(base+'?install='+query)
+    const launches=await page.evaluate(()=>window.launches)
+    assert(launches?.length===1&&launches[0]===expected,query+' auto handoff')
+    assert(await page.locator('#open-shadowrocket').getAttribute('href')===expected,query+' button')
+    assert((await page.locator('#version').innerText()).endsWith(version),query+' version')
+    assert(await page.locator('#module').inputValue()===source,query+' manual link')
+    assert(await page.locator('#manual summary').evaluate(e=>e.getBoundingClientRect().bottom<=innerHeight),query+' manual below fold')
+    await page.setViewportSize({width:390,height:844})
+    if(variant!=='v2')await page.screenshot({path:engine+'-'+query+'.png',scale:'css',fullPage:true})
+    await page.setViewportSize({width:320,height:568})
+    await manual.click()
+    await page.evaluate(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async value=>{window.copied=value}}}))
+    await copy.click()
+    assert(await page.evaluate(()=>window.copied)===source,query+' clipboard')
+    await page.evaluate(()=>document.documentElement.style.fontSize='200%')
+    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),query+' large type overflow')
+  }
+  await page.goto(base+'?install=https://example.org/untrusted.module')
+  assert(!await page.evaluate(()=>window.launches),'unknown module must not launch')
+  await page.unroute(base+'**',instrument)
   await page.setViewportSize({width:390,height:844})
   await page.goto(base)
   assert(!errors.length,errors.join(';'))
@@ -70,5 +103,5 @@ async (page) => {
      return 'no-js manual OK'
    } finally { await c.close() }
   })(page)
-  return {engine, noJS, cases:out.length, maxOverflow:Math.max(...out.map(x=>x.overflow)), smallestTarget:Math.min(...out.map(x=>x.tapMinimum)), portrait:out.filter(x=>x.scale===100&&x.width<=430), clipboard:'stub success+denial', oldLink:'install visible',errors}
+  return {engine, noJS, cases:out.length, handoffs:profiles.length, maxOverflow:Math.max(...out.map(x=>x.overflow)), smallestTarget:Math.min(...out.map(x=>x.tapMinimum)), portrait:out.filter(x=>x.scale===100&&x.width<=430), clipboard:'stub success+denial', oldLink:'install visible',errors}
 }

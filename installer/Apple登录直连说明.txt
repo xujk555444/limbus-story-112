@@ -3,6 +3,10 @@
 优先试 V2.2A「Apple 直连」。如果 A 仍退回登录页，停用 A 后再试 V2.2B「纯直连」。
 两版使用同一份大字语言包，均不需要购买节点。一次只开启一个边狱汉化模块。
 
+用 iPhone 的 Safari 点开下方链接，允许打开小火箭，再确认安装。若未唤起，点页面中的安装按钮。
+A 版　https://xujk555444.github.io/limbus-story-112/?install=apple
+B 版　https://xujk555444.github.io/limbus-story-112/?install=native
+
 A 版文件　Modules/LimbusStory-Direct-Apple.module
 B 版文件　Modules/LimbusStory-Direct-Native.module
 

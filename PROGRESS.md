@@ -90,3 +90,7 @@ Python 3.14.0 配套的 zlib-ng 也能原样重封三份备份。若从上游重
 - 两版只将游戏 CDN 路径中的清单和语言包重定向到现有大字版站点，保留原 V2.1 下载地址及五文件备份格式。两版各用独立的模块文件，禁止同时启用。见[切换与恢复步骤](installer/Apple登录直连说明.txt)。
 
 本机仅验证了规则、下载物和部分公开域名的 TLS 连通性，未发起真实账户请求。电脑的域名连通性不能代表手机。后续在同一台手机、同一网络下对照，分别记录是否进入大厅、重启是否保留登录、剧情是否仍有大字。
+
+[独立模块发布](https://github.com/xujk555444/limbus-story-112/actions/runs/50287245767)通过 49 项检查。两份二维码下载物与 ZIP 内模块及版本库逐字节相同。A 版的 Google 转发限定原有两个完整 HTTPS 主机，防止误匹配相似域名。
+
+小火箭一键安装入口为 [A 版](https://xujk555444.github.io/limbus-story-112/?install=apple)、[B 版](https://xujk555444.github.io/limbus-story-112/?install=native) 和原有 [V2.1](https://xujk555444.github.io/limbus-story-112/?install=1)。在 WebKit 和 Chromium 预览中，仅将调用外部应用的最后一步替换为记录地址。三种入口的唤起地址、手动按钮、复制地址均与所选版本一致，未知参数不触发安装。iOS 是否允许跳转以真机为准。
