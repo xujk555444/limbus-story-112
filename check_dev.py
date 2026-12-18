@@ -140,18 +140,30 @@ def benchmark(base, temp):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--base", help="Git commit to compare against")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--base", help="Git commit to compare against")
+    mode.add_argument("--verify-only", action="store_true", help="Single-revision checks for scheduled jobs")
     args = parser.parse_args()
     if sys.version_info < (3, 11):
         sys.exit("Python 3.11+ required")
-    base = baseline(args.base)
-    print(f"Python {sys.version.split()[0]} | {git('--version').decode().strip()} | base {base[:10]}",
-          flush=True)
+    base = None if args.verify_only else baseline(args.base)
+    if base:
+        print(f"Python {sys.version.split()[0]} | {git('--version').decode().strip()} | base {base[:10]}",
+              flush=True)
     for path in ROOT.glob("*.py"):
         compile(path.read_bytes(), str(path), "exec")
     subprocess.run([*PYTHON, "-m", "unittest", "discover", "-b"], cwd=ROOT, check=True)
     with tempfile.TemporaryDirectory(prefix="story-bench-") as tmp:
-        benchmark(base, Path(tmp))
+        if base:
+            benchmark(base, Path(tmp))
+        else:
+            source = Path(tmp) / "input"
+            source.mkdir()
+            expected = fixture(source)
+            result = trial(ROOT, source, expected)
+            if not result["enlarged"]:
+                raise ValueError("No enlarged dialogue in verification sample")
+            print(f"单版校验通过，{len(expected)} 份样本逐字节还原一致。")
 
 
 if __name__ == "__main__":

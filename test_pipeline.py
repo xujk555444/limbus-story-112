@@ -1,5 +1,6 @@
 """Simulate upgrades, drift, failed checks and recovery with real paired mini archives."""
 import hashlib
+from http.client import IncompleteRead
 import io
 import json
 import subprocess
@@ -7,6 +8,8 @@ from pathlib import Path
 import tempfile
 import unittest
 from unittest.mock import patch
+from urllib.error import HTTPError
+from urllib.request import HTTPRedirectHandler
 
 import pipeline as p
 import stable_story as stable
@@ -30,6 +33,34 @@ class DraftAPITests(unittest.TestCase):
         with self.assertRaises(subprocess.TimeoutExpired):
             stable.api("", "POST", {"draft": True})
         self.assertEqual(run.call_count, 1)
+
+    @patch.dict("os.environ", GH_TOKEN="test-token")
+    @patch("sync_story.urlopen")
+    def test_release_token_is_not_forwarded_to_storage_or_pages(self, send):
+        send.side_effect = lambda *a, **kw: io.BytesIO(b"ok")
+        sync.fetch(sync.LATEST, 10)
+        req = send.call_args.args[0]
+        self.assertEqual(req.get_header("Authorization"), "Bearer test-token")
+        redirected = HTTPRedirectHandler().redirect_request(
+            req, None, 302, "Found", {}, "https://example.org/storage")
+        self.assertIsNone(redirected.get_header("Authorization"))
+        for url in (sync.SITE + "index.html", "https://github.com/example/asset.zip"):
+            sync.fetch(url, 10)
+            self.assertIsNone(send.call_args.args[0].get_header("Authorization"))
+
+    @patch("sync_story.time.sleep")
+    @patch("sync_story.urlopen")
+    def test_do_not_retry_access_denied_but_recover_truncated_http(self, send, sleep):
+        for code in (403, 429):
+            send.reset_mock()
+            send.side_effect = HTTPError(sync.LATEST, code, "rate limited", {}, None)
+            with self.assertRaises(HTTPError):
+                sync.fetch(sync.LATEST, 10)
+            self.assertEqual(send.call_count, 1)
+            sleep.assert_not_called()
+        send.side_effect = [IncompleteRead(b"x"), io.BytesIO(b"valid")]
+        self.assertEqual(sync.fetch(sync.LATEST, 10), b"valid")
+        sleep.assert_called_once_with(3)
 
 
 class Lifecycle(unittest.TestCase):
@@ -142,12 +173,27 @@ class Lifecycle(unittest.TestCase):
 
     def test_check_works_while_upstream_is_down(self):
         self.deploy("push")
-        self.v.save(checked="")
-        self.latest.side_effect = OSError("upstream offline")
-        with self.assertRaises(OSError):
-            self.run_mode("schedule")
-        self.assertEqual(self.state["checked"], p.today())
+        for error in (OSError("upstream offline"), IncompleteRead(b"x")):
+            self.v.save(checked="")
+            self.latest.reset_mock()
+            self.latest.side_effect = error
+            with self.assertRaises(type(error)):
+                self.run_mode("schedule")
+            self.latest.assert_called_once()
+            self.assertEqual(self.state["checked"], p.today())
         self.assertFalse(self.run_mode("check"))
+
+    def test_explicit_sync_recovers_missing_active_without_false_promotion(self):
+        self.deploy("push")
+        del self.assets[self.state["stable"][0]["key"]]
+        self.v = stable.Vault.open()
+        self.release(2)
+        with self.assertRaisesRegex(ValueError, "damaged"):
+            self.run_mode("schedule")
+        self.assertIsNone(self.state["pending"])
+        self.deploy("sync")
+        self.assertEqual(self.state["stable"][0]["version"], "v2")
+        self.assertFalse(self.v.available(self.state["stable"][1]["key"]))
 
     def test_rotate_only_verified_then_restore_hold_and_resume(self):
         seen = []
@@ -163,8 +209,96 @@ class Lifecycle(unittest.TestCase):
         self.assertEqual(self.deploy("sync"), seen[3])
         self.assertFalse(self.state["held"])
         self.assertEqual(len(self.blobs), 3)
-        self.deploy("push")
+        self.assertFalse(self.run_mode("push"))
+        self.assertIsNone(self.state["pending"])
         self.assertEqual(len(self.blobs), 3)
+
+    def test_push_does_not_replace_unconfirmed_restore(self):
+        original = self.deploy("push")
+        self.release(2)
+        self.deploy()
+        self.assertTrue(self.run_mode("restore-2"))
+        pending = self.state["pending"].copy()
+        self.verify.side_effect = RuntimeError("stale")
+        with self.assertRaises(RuntimeError):
+            p.finish(self.v)
+        self.release(3)
+        self.latest.reset_mock()
+        self.assertTrue(self.run_mode("push"))
+        self.assertEqual(self.state["pending"], pending)
+        self.assertEqual(fingerprints(self.site), original)
+        self.verify.side_effect = None
+        self.assertFalse(self.run_mode("push"))
+        self.assertTrue(self.state["held"])
+        self.assertEqual(self.state["stable"][0]["version"], "v1")
+        self.latest.assert_not_called()
+        self.deploy("sync")
+        self.assertFalse(self.state["held"])
+        self.assertEqual(self.state["stable"][0]["version"], "v3")
+
+    def test_damaged_slot_neither_blocks_nor_substitutes_another_restore(self):
+        original = self.deploy("push")
+        self.release(2)
+        self.deploy()
+        self.release(3)
+        self.deploy()
+        lost = self.state["stable"][1]["key"]
+        hidden = self.assets.pop(lost)
+        self.v = stable.Vault.open()
+        with self.assertRaisesRegex(ValueError, "damaged"):
+            self.run_mode("restore-2")
+        self.assertIsNone(self.state["pending"])
+        self.assertEqual(self.deploy("restore-3"), original)
+        self.assertEqual([s["version"] for s in self.state["stable"]], ["v1", "v3", "v2"])
+        self.assets[lost] = hidden
+        self.v = stable.Vault.open()
+        self.assertFalse(self.run_mode("check"))
+        self.assertIn(lost, self.blobs)
+        self.deploy("restore-3")
+        self.assertEqual(self.state["stable"][0]["version"], "v2")
+
+    def test_legacy_duplicate_source_does_not_evict_distinct_backup(self):
+        self.deploy("push")
+        self.release(2)
+        self.deploy()
+        recent, old = self.state["stable"]
+        backup = self.root / "duplicate"
+        report = self.v.read(recent, backup)
+        report["audit"]["added"] = [STORY]
+        other = self.v.upload(stable.pack(backup, report))
+        self.assertNotEqual(other, recent["key"])
+        self.v.save(stable=[recent, {**recent, "key": other}, old])
+        self.release(3)
+        self.deploy()
+        self.assertEqual([s["version"] for s in self.state["stable"]], ["v3", "v2", "v1"])
+        self.assertIn(old["key"], self.blobs)
+
+    def test_recover_only_unreferenced_empty_upload(self):
+        raw = b"interrupted"
+        key = stable.filename(raw)
+        self.assets[key] = {"name": key, "id": key, "state": "starter", "size": 0}
+        self.blobs[key] = b""
+        self.v = stable.Vault.open()
+        self.assertEqual(self.v.upload(raw), key)
+        self.assertEqual(self.blobs[key], raw)
+        self.deploy("push")
+        retained = self.state["stable"][0]["key"]
+        valid = self.blobs[retained]
+        self.assets[retained].update(state="starter", size=0)
+        self.v = stable.Vault.open()
+        with self.assertRaisesRegex(ValueError, "damaged"):
+            self.v.upload(valid)
+        self.assertEqual(self.blobs[retained], valid)
+
+    def test_identical_push_skips_only_after_live_verification(self):
+        expected = self.deploy("push")
+        self.verify.reset_mock()
+        self.assertFalse(self.run_mode("push"))
+        self.assertEqual(self.verify.call_args.args[1], expected)
+        self.assertIsNone(self.state["pending"])
+        self.verify.side_effect = RuntimeError("stale")
+        self.assertTrue(self.run_mode("push"))
+        self.assertEqual(self.state["pending"]["key"], self.state["stable"][0]["key"])
 
     def test_reject_broken_backup_and_invalid_restore(self):
         self.deploy("push")
@@ -175,6 +309,17 @@ class Lifecycle(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "digest"):
             self.run_mode("restore-1")
         self.assertIsNone(self.state["pending"])
+
+    def test_mismatched_backup_metadata_blocks_promotion(self):
+        self.assertTrue(self.run_mode("push"))
+        original = self.state["pending"]
+        for field in ("index", "source", "version"):
+            with self.subTest(field=field):
+                self.v.save(pending={**original, field: "mismatch"})
+                with self.assertRaisesRegex(ValueError, "record"):
+                    p.finish(self.v)
+                self.assertEqual(self.state["stable"], [])
+        self.verify.assert_not_called()
 
     def test_same_release_with_different_comparison_does_not_evict_another_version(self):
         self.deploy("push")

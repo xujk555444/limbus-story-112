@@ -91,23 +91,34 @@ class Vault:
         state = json.loads(r["body"])
         require(state["schema"] == 2 and len(state["stable"]) <= 3, "Unexpected backup format")
         vault = cls(r["id"], state, {a["name"]: a for a in r["assets"]})
-        for item in vault.retained():
-            vault.check(item["key"])
+        for slot, item in enumerate(vault.retained(), 1):
+            require(BUNDLE.fullmatch(item["key"]), "Unexpected backup key")
+            if not vault.available(item["key"]):
+                label = f"restore-{slot}" if slot <= len(state["stable"]) else "待确认发布"
+                print(f"::warning::{label} 的备份缺失或损坏，其他编号仍可独立恢复。")
         return vault
 
     def retained(self):
         return self.state["stable"] + ([self.state["pending"]] if self.state["pending"] else [])
 
+    def available(self, key):
+        asset = self.assets.get(key, {})
+        size = asset.get("size")
+        return (BUNDLE.fullmatch(key) is not None and asset.get("state") == "uploaded"
+                and asset.get("id") is not None and type(size) is int and 0 < size <= LIMIT
+                and asset.get("digest") == "sha256:" + key[8:-4])
+
     def check(self, key):
-        asset = self.assets.get(key)
-        require(BUNDLE.fullmatch(key) and asset and asset["state"] == "uploaded"
-                and 0 < asset["size"] <= LIMIT and asset["digest"] == "sha256:" + key[8:-4],
-                f"Missing or damaged backup: {key}")
-        return asset
+        require(self.available(key), f"Missing or damaged backup: {key}")
+        return self.assets[key]
 
     def read(self, record, target):
         asset = self.check(record["key"])
-        return unpack(api(f"/assets/{asset['id']}", binary=True), record["key"], target)
+        report = unpack(api(f"/assets/{asset['id']}", binary=True), record["key"], target)
+        require(record["source"] == report["source"] and record["version"] == report["version"]
+                and record["index"] == report["files"]["index.html"]["sha256"],
+                "Backup record does not match verified report")
+        return report
 
     def save(self, **changes):
         state = {**self.state, **changes}
@@ -117,8 +128,14 @@ class Vault:
 
     def upload(self, data):
         key = filename(data)
+        require(0 < len(data) <= LIMIT, "Invalid backup size")
+        # A disconnected upload can leave a zero-byte placeholder blocking this exact name.
+        asset = self.assets.get(key, {})
+        if (asset.get("state") == "starter" and asset.get("size") == 0
+                and all(item["key"] != key for item in self.retained())):
+            api(f"/assets/{asset['id']}", "DELETE")
+            del self.assets[key]
         if key not in self.assets:
-            require(len(data) <= LIMIT, "Backup too large")
             repo = os.environ["GITHUB_REPOSITORY"]
             url = f"https://uploads.github.com/repos/{repo}/releases/{self.release_id}/assets?name={key}"
             request = Request(url, data=data, headers={"Content-Type": "application/zip",
@@ -132,15 +149,24 @@ class Vault:
         # Delete only our own unreferenced assets, after the new index has been acknowledged.
         keep = {item["key"] for item in self.retained()}
         for key, asset in list(self.assets.items()):
-            if BUNDLE.fullmatch(key) and key not in keep:
+            if key not in keep and self.available(key):
                 api(f"/assets/{asset['id']}", "DELETE")
                 del self.assets[key]
 
     def promote(self, date):
         pending = self.state["pending"]
+        self.check(pending["key"])
         record = {k: v for k, v in pending.items() if k != "hold"}
         # Restoring and resuming can change the report's comparison baseline
         # without changing the release. Keep one slot per upstream fingerprint.
-        older = [s for s in self.state["stable"] if s["source"] != record["source"]]
-        self.save(stable=[record, *older[:2]], checked=date, held=pending["hold"], pending=None)
+        # A temporarily incomplete asset listing must not orphan a backup when space remains.
+        stable = [record]
+        seen = {record["source"]}
+        for item in sorted(self.state["stable"], key=lambda s: not self.available(s["key"])):
+            if item["source"] not in seen:
+                stable.append(item)
+                seen.add(item["source"])
+            if len(stable) == 3:
+                break
+        self.save(stable=stable, checked=date, held=pending["hold"], pending=None)
         self.prune()

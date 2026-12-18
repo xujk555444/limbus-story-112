@@ -1,16 +1,18 @@
 """V2.2 workflow entry point. Only an acknowledged Pages readback can promote a backup."""
 from datetime import datetime, timedelta, timezone
 import hashlib
+from http.client import HTTPException
 import os
 from pathlib import Path
 import subprocess
 import sys
 import tempfile
+from urllib.error import HTTPError
 
 from build_story import require
 from quality_story import summary
 from stable_story import Vault, pack
-from sync_story import SITE, latest, stage, fetch
+from sync_story import LATEST, SITE, latest, stage, fetch
 from verify_story import verify
 
 
@@ -26,18 +28,24 @@ def note(message):
             print(file=stream)
 
 
-def show(report):
+def show(report, *, new_build=False):
     quality = report["audit"]
     note(f"上游版本 **{report['version']}** · 来源标识 `{report['source']}`")
     note(summary(quality))
-    for warning in quality["warnings"]:
-        print("::warning::" + warning)
+    # Keep the original quality report on later readbacks without re-announcing old findings.
+    if new_build:
+        for warning in quality["warnings"]:
+            print("::warning::" + warning)
 
 
 def describe(vault):
     stable = vault.state["stable"]
-    note(f"已验证备份 {len(stable)}/3 · 最近完整回读 {vault.state['checked'] or '待核验'}（北京时间）")
+    available = sum(vault.available(item["key"]) for item in stable)
+    note(f"可用备份 {available}/3 · 最近完整回读 {vault.state['checked'] or '待核验'}（北京时间）")
     for i, item in enumerate(stable, 1):
+        if not vault.available(item["key"]):
+            note(f"- restore-{i}　备份缺失或损坏，不能使用")
+            continue
         note(f"- restore-{i}　{item['version']}　{item['coverage']:.2f}%　`{item['key'][8:20]}`")
     if vault.state.get("held"):
         note("已锁定恢复的版本。手动运行 sync 可恢复跟随上游。")
@@ -63,7 +71,7 @@ def finish(vault):
 
 
 def queue(vault, site, report):
-    show(report)
+    show(report, new_build=True)
     key = vault.upload(pack(site, report))
     item = {"key": key, "version": report["version"], "source": report["source"],
             "index": report["files"]["index.html"]["sha256"],
@@ -91,12 +99,12 @@ def prepare(vault, site, mode):
         return True
 
     require(mode in ("schedule", "push", "sync", "check"), "Invalid workflow mode")
-    if pending and mode in ("schedule", "check"):
+    if pending and (mode in ("schedule", "check") or (mode == "push" and pending["hold"])):
         note("上一次发布尚未确认，优先复核同一候选包。")
         report = vault.read(pending, site)
         show(report)
         try:
-            attempts = verify(SITE, report["files"], delays=() if mode == "schedule" else (30, 90, 180))
+            attempts = verify(SITE, report["files"], delays=(30, 90, 180) if mode == "check" else ())
         except RuntimeError:
             if mode == "check":
                 raise
@@ -107,12 +115,14 @@ def prepare(vault, site, mode):
 
     held = bool(vault.state.get("held")) and mode != "sync"
     release = None
+    upstream_error = None
     if mode == "schedule" and not held:
         try:
             release = latest()
-        except OSError:
+        except (OSError, HTTPException) as error:
             if not active or vault.state["checked"] == today():
                 raise
+            upstream_error = error
             note("::warning::上游连接失败，本次仍将执行独立巡检。")
     # A new deployment gets its own full check. A stale copy of the old site
     # must not prevent a new upstream release from repairing it.
@@ -132,6 +142,9 @@ def prepare(vault, site, mode):
             describe(vault)
             return False
 
+    if upstream_error is not None:
+        # fetch() already exhausted the applicable retry budget. Preserve the original failure.
+        raise upstream_error
     release = release or latest()
     if active and mode == "schedule" and release[1] == active["source"]:
         index = fetch(SITE + "index.html", 1 << 20)
@@ -140,11 +153,26 @@ def prepare(vault, site, mode):
         describe(vault)
         return False
 
-    prior = read_report(vault, active) if active else None
+    if active and mode == "sync" and not vault.available(active["key"]):
+        note("::warning::当前备份不可读取，按手动同步请求重新构建，本次无历史对照。")
+        prior = None
+    else:
+        prior = read_report(vault, active) if active else None
     report = stage(site, release, prior["audit"] if prior else None)
     if prior and prior["files"] == report["files"]:
         # A manual redeploy of identical resources should not rotate out a real backup.
-        show(report)
+        show(report, new_build=True)
+        if mode == "push" and not pending:
+            try:
+                verify(SITE, report["files"], delays=())
+            except RuntimeError:
+                note("::warning::同版线上文件未通过回读，重新部署已验证的备份。")
+            else:
+                if vault.state["checked"] != today():
+                    vault.save(checked=today())
+                note("五份文件与线上一致，跳过重复部署。")
+                describe(vault)
+                return False
         vault.save(pending={**active, "hold": False})
         return True
     return queue(vault, site, report)
@@ -164,6 +192,9 @@ def main():
         with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
             print(f"changed={str(changed).lower()}", file=output)
     except Exception as exc:
+        if isinstance(exc, HTTPError) and exc.geturl() == LATEST and exc.code in (403, 429):
+            note(f"GitHub 暂时限制或拒绝了上游查询（HTTP {exc.code}）。"
+                 "本轮未取得新版本信息，未发起部署。下轮定时任务会再查。")
         note(f"**本次任务未通过**，请查看最后一个失败步骤。错误类型为 {type(exc).__name__}。")
         raise
 

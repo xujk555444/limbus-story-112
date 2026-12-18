@@ -1,12 +1,15 @@
 """Check the public upstream release and stage a verified, self-contained Pages site."""
 import hashlib
 from html import escape
+from http.client import HTTPException
 import json
+import os
 from pathlib import Path
 import re
 import shutil
 import tempfile
 import time
+from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 import build_story
@@ -26,13 +29,16 @@ def fetch(url, cap):
     for attempt in range(3):
         try:
             request = Request(url, headers={"User-Agent": "limbus-story-112", "Cache-Control": "no-cache"})
+            # Use the workflow's API quota for this fixed endpoint only, never for downloads.
+            if url == LATEST and (token := os.environ.get("GH_TOKEN")):
+                request.add_unredirected_header("Authorization", "Bearer " + token)
             with urlopen(request, timeout=40) as response:
                 data = response.read(cap + 1)
                 if not data or len(data) > cap:
                     raise ValueError("Unexpected response size")
                 return data
-        except (OSError, TimeoutError):
-            if attempt == 2:
+        except (OSError, HTTPException) as exc:
+            if attempt == 2 or (isinstance(exc, HTTPError) and 400 <= exc.code < 500 and exc.code != 408):
                 raise
             time.sleep(3 * (attempt + 1))
 

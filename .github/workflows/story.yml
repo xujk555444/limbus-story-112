@@ -29,6 +29,9 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: ${{ github.event_name == 'schedule' && 1 || 0 }}
+      - name: Verify scheduled builds before they can create a pending release
+        if: github.event_name == 'schedule'
+        run: python3 -B -X utf8 check_dev.py --verify-only
       - name: Test release safeguards and compare performance
         if: github.event_name != 'schedule'
         env:
