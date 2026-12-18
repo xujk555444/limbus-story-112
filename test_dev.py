@@ -1,15 +1,19 @@
 """Offline checks for the installer contract and performance decision rules."""
+import hashlib
 from io import BytesIO
+from pathlib import Path
 import re
+import tempfile
 import unittest
 from unittest.mock import patch
 from urllib.parse import unquote, urlsplit
-from zipfile import ZipFile
+from zipfile import ZIP_DEFLATED, ZipFile
 
 import check_dev as dev
 import check_module
 import package_installer as installer
 import sync_story
+from test_quality_story import write_pack
 
 
 class InstallerTests(unittest.TestCase):
@@ -49,6 +53,41 @@ class InstallerTests(unittest.TestCase):
             self.assertEqual(archive.namelist(), [path, installer.GUIDE])
             self.assertEqual(archive.read(path), assets[installer.ALIAS])
             self.assertEqual(archive.read(installer.GUIDE), assets[installer.GUIDE])
+
+
+class LaunchArchiveTests(unittest.TestCase):
+    def test_frozen_download_matches_accepted_zip(self):
+        with (dev.ROOT / "download/localize_jp.zip").open("rb") as stream:
+            self.assertEqual(hashlib.file_digest(stream, "sha256").hexdigest(), sync_story.LAUNCH_ZIP_SHA256)
+
+    def test_reuse_only_byte_identical_contents_with_known_reference(self):
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        frozen = root / "download"
+        target = root / "target"
+        frozen.mkdir()
+        target.mkdir()
+        self.enterContext(patch.object(sync_story, "ROOT", root))
+        original = {"JP_UI.json": b"{}\r\n \n"}
+        write_pack(frozen, original)
+        reference = (frozen / "localize_jp.zip").read_bytes()
+        self.enterContext(patch.object(sync_story, "LAUNCH_ZIP_SHA256", hashlib.sha256(reference).hexdigest()))
+        write_pack(target, original)
+        archive = target / "localize_jp.zip"
+        with ZipFile(archive, "w", compression=ZIP_DEFLATED) as z:
+            z.writestr("LocalizeTemp_jp/JP_UI.json", original["JP_UI.json"])
+        self.assertNotEqual(archive.read_bytes(), reference)
+        sync_story.preserve_launch_files(target)
+        self.assertEqual(archive.read_bytes(), reference)
+        write_pack(target, {"JP_UI.json": b"{}\n \r\n"})
+        with self.assertRaisesRegex(ValueError, "ZIP contents"):
+            sync_story.preserve_launch_files(target)
+        write_pack(target, original, version=2)
+        with self.assertRaisesRegex(ValueError, "manifest"):
+            sync_story.preserve_launch_files(target)
+        write_pack(target, original)
+        (frozen / "localize_jp.zip").write_bytes(b"bad")
+        with self.assertRaisesRegex(ValueError, "reference ZIP"):
+            sync_story.preserve_launch_files(target)
 
 
 class ComparisonTests(unittest.TestCase):

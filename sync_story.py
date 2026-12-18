@@ -23,6 +23,7 @@ SITE = "https://xujk555444.github.io/limbus-story-112/"
 LIMITS = {"manifest.json": 8 << 20, "localize_jp.zip": 32 << 20}
 MARKER = re.compile(r'<meta name="story-source" content="[a-f0-9]{24}">')
 RELEASE_SLOT = "<!-- story-release -->"
+LAUNCH_ZIP_SHA256 = "65d948d586be3ebb8b323838f06214f372b0b65a5feb1240020e0a28dd8a9dc2"
 
 
 def fetch(url, cap):
@@ -81,6 +82,31 @@ def stage(site, release, previous=None):
         return build_site(Path(tmp), site, marker, version, stamp, template, previous)
 
 
+def preserve_launch_files(target):
+    """Keep the exact V2.1 download even if the local DEFLATE implementation changes."""
+    frozen = ROOT / "download"
+    archive = frozen / build_story.ARCHIVE
+    rebuilt = target / build_story.ARCHIVE
+    if (target / build_story.MANIFEST).read_bytes() != (frozen / build_story.MANIFEST).read_bytes():
+        raise ValueError("V2.1 baseline mismatch: manifest.json")
+    with archive.open("rb") as stream:
+        if hashlib.file_digest(stream, "sha256").hexdigest() != LAUNCH_ZIP_SHA256:
+            raise ValueError("V2.1 reference ZIP changed")
+    with rebuilt.open("rb") as stream:
+        if hashlib.file_digest(stream, "sha256").hexdigest() == LAUNCH_ZIP_SHA256:
+            return
+    manifest = build_story.load_manifest(frozen / build_story.MANIFEST)
+
+    def contents(path):
+        # The game's manifest normalizes line endings. Compare the actual uncompressed bytes.
+        return {name: hashlib.sha256(raw).digest()
+                for name, raw in build_story.verified_files(path, manifest)}
+
+    if contents(archive) != contents(rebuilt):
+        raise ValueError("V2.1 baseline mismatch: ZIP contents")
+    shutil.copyfile(archive, rebuilt)
+
+
 def build_site(source, site, marker, version, stamp, template, previous):
     target = site / "download"
     target.mkdir()
@@ -88,9 +114,7 @@ def build_site(source, site, marker, version, stamp, template, previous):
     quality = audit(source, target, previous)
     # Freeze V2.1's launch snapshot when rebuilding that exact upstream release.
     if marker in template:
-        for filename in LIMITS:
-            if (target / filename).read_bytes() != (ROOT / "download" / filename).read_bytes():
-                raise ValueError(f"V2.1 baseline mismatch: {filename}")
+        preserve_launch_files(target)
     for name in ("LimbusStory-Direct-v2.module", "LimbusCompanyIOSLocalization-direct.module"):
         shutil.copyfile(ROOT / name, site / name)
     # Stamp the paired release, never a live 'latest' lookup that could outpace deployment.
