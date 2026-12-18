@@ -10,6 +10,7 @@ import unittest
 from unittest.mock import patch
 from urllib.error import HTTPError
 from urllib.request import HTTPRedirectHandler
+from zipfile import ZIP_STORED, ZipFile
 
 import pipeline as p
 import stable_story as stable
@@ -303,6 +304,10 @@ class Lifecycle(unittest.TestCase):
     def test_backup_key_is_reproducible_on_windows_and_linux(self):
         self.deploy("push")
         key = self.state["stable"][0]["key"]
+        # The historical Pages backups use Unix entries, even for a Windows rebuild.
+        with ZipFile(io.BytesIO(self.blobs[key])) as archive:
+            layout = {(entry.create_system, entry.date_time, entry.compress_type) for entry in archive.infolist()}
+            self.assertEqual(layout, {(3, (1980, 1, 1, 0, 0, 0), ZIP_STORED)})
         report = stable.unpack(self.blobs[key], key, self.root / "restored")
         for system in ("win32", "linux"):
             with self.subTest(system=system), patch("sys.platform", system):
