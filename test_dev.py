@@ -40,11 +40,20 @@ class InstallerTests(unittest.TestCase):
                     google = ["securetoken.googleapis.com", "firebaselogging-pa.googleapis.com"]
                     hosts = [host + " = saas.sin.fan" for host in google]
                     domains.extend(google)
-                    headers.append(relay)
+                    headers.append(relay.split(" ", 1)[1])
                 self.assertEqual(lines("host"), hosts)
                 self.assertEqual(lines("mitm"), ["hostname = %APPEND% " + ", ".join(domains)])
                 rewrites = lines("url rewrite")
-                self.assertEqual([line for line in rewrites if not line.endswith(" 302")], headers)
+                other = [line.split(" ", 1) for line in rewrites if not line.endswith(" 302")]
+                self.assertEqual([target for _, target in other], headers)
+                if variant == "Apple":
+                    pattern = other[0][0]
+                    for domain in google:
+                        self.assertEqual(re.fullmatch(pattern, "https://" + domain + "/path").groups(),
+                                         (domain, "/path"))
+                        for bad in ("https://" + domain + ".example.org/path", "http://" + domain + "/path",
+                                    "https://" + domain + "@example.org/path"):
+                            self.assertNotRegex(bad, pattern)
                 redirects = [line.split() for line in rewrites if line.endswith(" 302")]
                 self.assertEqual(len(redirects), 2)
                 for filename in ("localize_jp.zip", "LocalizePatchInfo.json"):

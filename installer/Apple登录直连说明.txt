@@ -3,6 +3,9 @@
 优先试 V2.2A「Apple 直连」。如果 A 仍退回登录页，停用 A 后再试 V2.2B「纯直连」。
 两版使用同一份大字语言包，均不需要购买节点。一次只开启一个边狱汉化模块。
 
+A 版文件　Modules/LimbusStory-Direct-Apple.module
+B 版文件　Modules/LimbusStory-Direct-Native.module
+
 1. 先完全退出游戏。在小火箭「配置 → 模块」停用大字 V2、原版汉化及同类重写，保留旧模块备用。
 2. 只导入要试的一版。使用本地 ZIP 时，在 iPhone 文件中解压，将 Modules 内选中的 .module 放进「iCloud 云盘 → Shadowrocket → Modules」。返回「配置 → 模块」，确认只启用这一版。
 3. 沿用已配置好的 HTTPS 解密。全局路由选「配置」，点当前配置选「使用配置」。停掉其他 VPN 或加速器，断开并重新连接小火箭。
