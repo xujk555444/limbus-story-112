@@ -1,4 +1,4 @@
-"""Export the five local handoff files. Never modifies the Pages deployment."""
+"""Export the local Shadowrocket handoffs. Never modifies the Pages deployment."""
 import argparse
 from io import BytesIO
 from pathlib import Path
@@ -10,6 +10,22 @@ MODULE = "LimbusStory-Direct-v2.module"
 ALIAS = "LimbusCompanyIOSLocalization-direct.module"
 GUIDE = "安装说明.txt"
 PACKAGE = "边狱公司-剧情大字-Shadowrocket直连.zip"
+APPLE_GUIDE = "Apple登录直连说明.txt"
+APPLE_PACKAGE = "边狱巴士-Apple登录-小火箭直连.zip"
+APPLE_PROFILES = ("LimbusStory-Direct-Apple.module", "LimbusStory-Direct-Native.module")
+
+
+def apple_package():
+    buf = BytesIO()
+    with ZipFile(buf, "w") as archive:
+        for name in (*APPLE_PROFILES, APPLE_GUIDE):
+            is_module = name in APPLE_PROFILES
+            source = ROOT / name if is_module else ROOT / "installer" / name
+            entry = ZipInfo("Modules/" + name if is_module else name)
+            entry.create_system = 3
+            entry.external_attr = 0o100644 << 16
+            archive.writestr(entry, source.read_bytes(), compress_type=ZIP_DEFLATED)
+    return buf.getvalue()
 
 
 def files():
@@ -22,7 +38,7 @@ def files():
     with ZipFile(buf, "w") as archive:
         for name, raw in (("Modules/" + MODULE, module), (GUIDE, assets[GUIDE])):
             archive.writestr(ZipInfo(name), raw, compress_type=ZIP_DEFLATED)
-    return {**assets, ALIAS: module, PACKAGE: buf.getvalue()}
+    return {**assets, ALIAS: module, PACKAGE: buf.getvalue(), APPLE_PACKAGE: apple_package()}
 
 
 def main():

@@ -17,6 +17,49 @@ from test_quality_story import write_pack
 
 
 class InstallerTests(unittest.TestCase):
+    def test_apple_direct_profiles_isolate_authentication_and_game_dns(self):
+        original = check_module.rules(check_module.BASELINE.read_bytes())
+        relay, = [line for section, line in original if section == "url rewrite" and line.endswith(" HEADER")]
+        accounts = {"appleid.apple.com", "account.apple.com", "idmsa.apple.com", "gsa.apple.com"}
+        for variant in ("Apple", "Native"):
+            with self.subTest(variant=variant):
+                raw = (dev.ROOT / ("LimbusStory-Direct-" + variant + ".module")).read_bytes()
+                rules = check_module.rules(raw)
+                def lines(section):
+                    return [line for area, line in rules if area == section and not line.startswith("[")]
+                self.assertLessEqual({area for area, _ in rules}, {"host", "rule", "url rewrite", "mitm"})
+                self.assertTrue(all(line.endswith(",DIRECT") for line in lines("rule")))
+                for domain in accounts:
+                    self.assertIn("DOMAIN," + domain + ",DIRECT", lines("rule"))
+                for domain in ("limbuscompanyapi.com", "limbuscompanycdn.org"):
+                    self.assertIn("DOMAIN-SUFFIX," + domain + ",DIRECT", lines("rule"))
+                self.assertIn("DOMAIN,xujk555444.github.io,DIRECT", lines("rule"))
+                hosts, domains, headers = [], ["*.limbuscompanycdn.org"], []
+                if variant == "Apple":
+                    google = ["securetoken.googleapis.com", "firebaselogging-pa.googleapis.com"]
+                    hosts = [host + " = saas.sin.fan" for host in google]
+                    domains.extend(google)
+                    headers.append(relay)
+                self.assertEqual(lines("host"), hosts)
+                self.assertEqual(lines("mitm"), ["hostname = %APPEND% " + ", ".join(domains)])
+                rewrites = lines("url rewrite")
+                self.assertEqual([line for line in rewrites if not line.endswith(" 302")], headers)
+                redirects = [line.split() for line in rewrites if line.endswith(" 302")]
+                self.assertEqual(len(redirects), 2)
+                for filename in ("localize_jp.zip", "LocalizePatchInfo.json"):
+                    target = "manifest.json" if filename.endswith(".json") else filename
+                    for folder in ("", "v1/ios/"):
+                        url = "https://downloadcommon.limbuscompanycdn.org/" + folder + filename + "?v=1"
+                        self.assertEqual([dest for pat, dest, _ in redirects if re.search(pat, url)],
+                                         [sync_story.SITE + "download/" + target])
+                    for host in (*accounts, "example.limbuscompanyapi.com", "xujk555444.github.io",
+                                 "downloadcommon.limbuscompanycdn.org.example.org"):
+                        for line in rewrites:
+                            self.assertNotRegex("https://" + host + "/" + filename, line.split()[0])
+                    for pattern, _, _ in redirects:
+                        self.assertNotRegex("https://downloadcommon.limbuscompanycdn.org/status?file=" +
+                                            filename, pattern)
+
     def test_install_links_and_release_marker(self):
         page = (dev.ROOT / "index.html").read_text(encoding="utf-8")
         self.assertEqual(len(sync_story.MARKER.findall(page)), 1)
@@ -53,6 +96,13 @@ class InstallerTests(unittest.TestCase):
             self.assertEqual(archive.namelist(), [path, installer.GUIDE])
             self.assertEqual(archive.read(path), assets[installer.ALIAS])
             self.assertEqual(archive.read(installer.GUIDE), assets[installer.GUIDE])
+        with ZipFile(BytesIO(assets[installer.APPLE_PACKAGE])) as archive:
+            self.assertEqual(archive.namelist(), ["Modules/LimbusStory-Direct-Apple.module",
+                                                  "Modules/LimbusStory-Direct-Native.module",
+                                                  installer.APPLE_GUIDE])
+            for name in archive.namelist():
+                folder = dev.ROOT if name.startswith("Modules/") else dev.ROOT / "installer"
+                self.assertEqual(archive.read(name), (folder / Path(name).name).read_bytes())
 
 
 class LaunchArchiveTests(unittest.TestCase):

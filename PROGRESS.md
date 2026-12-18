@@ -78,3 +78,15 @@ playwright-cli --session story-qa close
 Python 3.14.0 配套的 zlib-ng 也能原样重封三份备份。若从上游重新压缩本轮语言包，大小为 7,066,046 字节，云端为 7,047,580 字节，清单与 2,498 个解压文件逐字节相同。精确恢复用已验证整站原档，常规新版本独立构建并按该次发布的完整指纹回读。
 
 手机验收优先核对一次从 Safari 跳转、重新应用配置、日语资源更新和长对白换行。没有真机证据前不调整字号阈值。
+
+### 第六轮 · 小火箭 Apple 登录直连对照
+
+[19:13 第 23 次运行](https://github.com/xujk555444/limbus-story-112/actions/runs/50283385103)已验证备份修复和补强用例。48 项测试、90 份样本和五份文件回读通过，保留三份稳定备份，跳过重复部署。
+
+针对点 Apple 登录后返回登录界面的问题，复核了前两天的 V2.1 归档、当前线上两个别名和[原作者直连配置](https://github.com/ghcruise/LimbusCompany-IOS-Localization/blob/c54c95eb794bb32cab3375a3d1b053d1961e33b3/LimbusCompanyIOSLocalization-direct.module)。旧大字模块未变，登录转发和 IP 优选与原直连相同。其他网络组合能登录，尚不能锁定故障发生在哪一段。参照 [Apple 网络要求](https://support.apple.com/zh-cn/101555)，不对 Apple 认证请求解密或重写。
+
+- [A 版](LimbusStory-Direct-Apple.module)让游戏接口和资源域名按当前配置解析，Apple 账户和游戏域名走直连，保留原版已有的两个 Google 域名映射和转发。
+- [B 版](LimbusStory-Direct-Native.module)同样无节点直连，取消域名映射及登录转发，仅解密游戏 CDN。只在 A 版仍无法登录时单独对照。
+- 两版只将游戏 CDN 路径中的清单和语言包重定向到现有大字版站点，保留原 V2.1 下载地址及五文件备份格式。两版各用独立的模块文件，禁止同时启用。见[切换与恢复步骤](installer/Apple登录直连说明.txt)。
+
+本机仅验证了规则、下载物和部分公开域名的 TLS 连通性，未发起真实账户请求。电脑的域名连通性不能代表手机。后续在同一台手机、同一网络下对照，分别记录是否进入大厅、重启是否保留登录、剧情是否仍有大字。
