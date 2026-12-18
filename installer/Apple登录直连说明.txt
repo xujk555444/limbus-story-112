@@ -6,7 +6,7 @@ Apple 授权后点 START 又要求登录，可单独试 C 版。不要在游客�
 用 iPhone 的 Safari 点开链接，允许打开小火箭，确认安装。没有跳转时点页面中的黄色按钮。
 C 版 · Google 直连　https://xujk555444.github.io/limbus-story-112/?install=compat
 B.1 · 默认 DNS 直连　https://xujk555444.github.io/limbus-story-112/?install=native
-A.1 · 旧版，不建议启用　https://xujk555444.github.io/limbus-story-112/?install=apple
+A.2 · 旧 A 版更新入口　https://xujk555444.github.io/limbus-story-112/?install=apple
 
 1. 先完全退出游戏。在小火箭「配置 → 模块」停用原版、旧版和其他边狱汉化。一次只开一版。
 2. 使用 C 时，确认模块名含「剧情大字（Google 直连）」。全局路由选「配置」，点击当前配置选择「使用配置」，断开再重连。
@@ -15,10 +15,10 @@ A.1 · 旧版，不建议启用　https://xujk555444.github.io/limbus-story-112/
 如果小火箭下载超时，可展开安装页「没有跳转或下载超时？」，用 Safari 下载本版模块。也可在 iPhone「文件」中解压本地 ZIP。把选中的一个 .module 移入「iCloud 云盘 → Shadowrocket → Modules」，回小火箭启用。
 C 版文件　Modules/LimbusStory-Direct-Compat.module
 B.1 文件　Modules/LimbusStory-Direct-Native.module
-A.1 文件　Modules/LimbusStory-Direct-Apple.module
+A.2 文件　Modules/LimbusStory-Direct-Apple.module
 
 连接范围与还原
-C 和 B.1 只解密游戏 CDN，登录不解密、不转发。旧 A.1 与 V2.1 可能把 Google 刷新令牌转发给第三方，请停用。
+所有版本只解密游戏 CDN。Apple、Google 和游戏账号请求均不解密、不重写。A.2 与 B.1 分流一致，保留不同入口方便旧用户更新。
 C 版把 www.googleapis.com 和 securetoken.googleapis.com 指向 Google 服务地址 74.125.140.95。保留原域名和 TLS 证书校验。启用期间所有应用访问这两个域名都会受影响，速度及可达性取决于当地网络。
 停用 C、只启用 B.1 并重新使用配置、重连即可恢复默认 DNS。遇到证书错误请停用该版本。无需清数据或重装游戏。
 如果仍循环，只需查看小火箭「数据 → 代理」中的域名、匹配策略和错误类型。不要提供账号、验证码、请求内容、令牌或证书。

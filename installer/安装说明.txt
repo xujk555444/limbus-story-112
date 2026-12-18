@@ -1,7 +1,7 @@
 边狱巴士 · iPhone 剧情大字版
-Shadowrocket 无节点直连 · 手机模块 V2.1
+Shadowrocket 无节点直连 · 手机模块 V2.1.1
 
-已经能正常登录和阅读中文？不用重装。启用小火箭，游戏语言保持日语，启动后等资源检查结束。云端后台版本与手机模块分开，无需电脑开机，也不使用手机脚本。
+旧版 V2.1 请更新到 V2.1.1，移除登录解密与第三方转发。启用小火箭，游戏语言保持日语，启动后等资源检查完成。
 
 一、第一次用小火箭汉化
 
@@ -21,7 +21,7 @@ https://xujk555444.github.io/limbus-story-112/LimbusStory-Direct-v2.module
 
 从电脑扫码：「扫码安装.png」打开安装页。「小火箭直达二维码.png」直接调用小火箭。
 从本地 ZIP 安装：在 iPhone「文件」中解压，把 Modules 内的 LimbusStory-Direct-v2.module 放到「iCloud 云盘 → Shadowrocket → Modules」。ZIP 内只有模块和本说明，游戏仍需联网获取汉化资源。
-已安装旧版 V2：更新原远程模块，或用新版文件替换本地模块。列表名称仍含 V2，确认描述以 V2.1 开头即可。
+已安装旧版 V2 的用户请更新原远程模块，或用新版文件替换本地模块。列表名称仍含 V2，确认描述开头为 V2.1.1。
 
 三、导入后完成三步
 
@@ -38,16 +38,17 @@ https://github.com/ghcruise/LimbusCompany-IOS-Localization/releases/latest
 https://github.com/xujk555444/limbus-story-112/actions/workflows/story.yml
 
 登录或下载卡住
+若 Apple 授权后点 START 又要登录，可停用原版，单独试 Google 直连 C 版。它只为 www.googleapis.com 和 securetoken.googleapis.com 选择 Google 服务地址，保留原域名和证书校验。
+https://xujk555444.github.io/limbus-story-112/?install=compat
 先检查第三步的路由、模块和游戏语言，确认当前配置启用了 HTTPS 解密。可用同一网络检查下列两个地址能否完整下载，不需要把语言包导入小火箭。
 https://xujk555444.github.io/limbus-story-112/download/manifest.json
 https://xujk555444.github.io/limbus-story-112/download/localize_jp.zip
 
 恢复原字号
-停用大字版，只启用原作者直连模块，点「使用配置」，重连小火箭并重开游戏。
-https://proxy-module.voidfissure.de/shadowrocket-direct
+停用汉化模块，点「使用配置」，重连小火箭并重开游戏即可恢复原始语言与字号。
 
 来源与许可
-汉化文本由都市零协会维护，iOS 转换和原始直连配置由 ghcruise 提供。大字版保留原版的 Google 登录转发、IP 优选和 HTTPS 解密范围，调整剧情字号、资源分发和安装入口。采用 CC BY-NC-SA 4.0。
+汉化文本由都市零协会维护，iOS 转换和原始直连配置由 ghcruise 提供。当前大字版只解密游戏资源 CDN，只改写清单与语言包。采用 CC BY-NC-SA 4.0。
 https://github.com/ghcruise/LimbusCompany-IOS-Localization#使用方法
 https://github.com/LocalizeLimbusCompany/LocalizeLimbusCompany
 https://creativecommons.org/licenses/by-nc-sa/4.0/

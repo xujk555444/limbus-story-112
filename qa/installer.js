@@ -63,7 +63,7 @@ async (page) => {
     await route.fulfill({response:res, body:html.replace(call,'(window.launches ||= []).push(link.href);')})
   }
   await page.route(base+'**',instrument)
-  const profiles = [['apple','Apple','A.1'],['native','Native','B.1'],['compat','Compat','C'],['1','v2','V2.1']]
+  const profiles = [['apple','Apple','A.2'],['native','Native','B.1'],['compat','Compat','C'],['1','v2','V2.1.1']]
   for(const [query,variant,version] of profiles){
     const source=variant==='v2'?url:'https://xujk555444.github.io/limbus-story-112/LimbusStory-Direct-'+variant+'.module'
     const expected='shadowrocket://install?module='+encodeURIComponent(source)

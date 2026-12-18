@@ -367,6 +367,31 @@ class Lifecycle(unittest.TestCase):
         self.assertTrue(self.state["held"])
         self.assertEqual(self.state["stable"][0]["version"], "v1")
 
+    def test_pending_restore_with_retired_auth_rules_must_be_refreshed_before_promotion(self):
+        original = self.deploy("push")
+        active = self.state["stable"][0]
+        site = self.root / "previous-rules"
+        report = self.v.read(active, site)
+        # A complete eight-file archive can still contain a retired authentication route.
+        (site / sync.SITE_PROFILES[0]).write_bytes((sync.ROOT / "upstream-direct.txt").read_bytes())
+        report["files"] = fingerprints(site)
+        obsolete = self.v.upload(stable.pack(site, report))
+        pending = {**active, "key": obsolete, "hold": True}
+        self.v.save(pending=pending)
+        self.verify.reset_mock()
+        with self.assertRaisesRegex(ValueError, "obsolete"):
+            self.run_mode("check")
+        self.assertEqual(self.state["pending"], pending)
+        self.verify.assert_not_called()
+        self.assertTrue(self.run_mode("schedule"))
+        self.assertEqual(fingerprints(self.site), original)
+        self.assertTrue(self.state["pending"]["hold"])
+        self.assertNotEqual(self.state["pending"]["key"], obsolete)
+        p.finish(self.v)
+        self.assertTrue(self.state["held"])
+        self.assertIsNone(self.state["pending"])
+        self.assertEqual(self.verify.call_args.args[1], original)
+
     def test_reject_broken_backup_and_invalid_restore(self):
         self.deploy("push")
         with self.assertRaisesRegex(ValueError, "empty"):

@@ -49,10 +49,10 @@ footer a{color:inherit}
 </head>
 <body>
 <main>
-<header><mark>iOS</mark> <b id="version">模块 V2.1</b> <span>无节点直连 · 免脚本</span></header>
+<header><mark>iOS</mark> <b id="version">模块 V2.1.1</b> <span>无节点直连 · 免脚本</span></header>
 <h1>边狱巴士 <b>剧情大字版</b></h1>
 <p id="intro">剧情对白和旁白放大 4% 至 12%，超长句和特殊排版保持原样。</p>
-<p id="notice">V2.1 和 A.1 会转发 Google 刷新令牌。建议改用 <a href="?install=compat">C 版直连</a>。</p>
+<p id="notice">旧版请更新。本版只解密游戏 CDN，不转发登录。</p>
 
 <section class="install" aria-label="安装模块">
   <details>
@@ -66,8 +66,8 @@ footer a{color:inherit}
     <p><a href="https://github.com/ghcruise/LimbusCompany-IOS-Localization#使用方法">查看原作者的配置说明</a></p>
   </details>
   <noscript>
-    <p>脚本未启用，请按版本选择。下方大按钮和地址对应 V2.1。</p>
-    <p><a href="shadowrocket://install?module=https%3A%2F%2Fxujk555444.github.io%2Flimbus-story-112%2FLimbusStory-Direct-Apple.module">安装 A.1 · Apple 直连</a>　<a href="shadowrocket://install?module=https%3A%2F%2Fxujk555444.github.io%2Flimbus-story-112%2FLimbusStory-Direct-Native.module">安装 B.1 · 纯直连</a></p>
+    <p>脚本未启用，请按版本选择。下方大按钮和地址对应 V2.1.1。</p>
+    <p><a href="shadowrocket://install?module=https%3A%2F%2Fxujk555444.github.io%2Flimbus-story-112%2FLimbusStory-Direct-Apple.module">安装 A.2 · Apple 直连</a>　<a href="shadowrocket://install?module=https%3A%2F%2Fxujk555444.github.io%2Flimbus-story-112%2FLimbusStory-Direct-Native.module">安装 B.1 · 纯直连</a></p>
     <p><a href="shadowrocket://install?module=https%3A%2F%2Fxujk555444.github.io%2Flimbus-story-112%2FLimbusStory-Direct-Compat.module">安装 C · Google 直连</a>（两个域名使用 Google 服务地址）</p>
   </noscript>
   <a class="go" id="open-shadowrocket" href="shadowrocket://install?module=https%3A%2F%2Fxujk555444.github.io%2Flimbus-story-112%2FLimbusStory-Direct-v2.module">
@@ -98,7 +98,7 @@ footer a{color:inherit}
     <summary>点 Apple 登录后又回到登录界面？</summary>
     <p>如果点 START 又要登录，先退出游戏，停用其他汉化，只<a href="?install=compat">安装 C · Google 直连</a>。重新使用配置并重连。游客进大厅不能代替原账号登录。</p>
     <p>C 版让所有应用访问 www.googleapis.com 和 securetoken.googleapis.com 时连接 Google 服务地址 74.125.140.95。保留原域名和证书校验。若当前线路不可达，停用 C 后可换用 Wi-Fi 或蜂窝网络。</p>
-    <p>使用默认 DNS 可选<a href="?install=native"> B.1 · 纯直连</a>。旧 <a href="?install=apple">A.1</a> 和 <a href="?install=1">V2.1</a> 保留原有规则，可能把刷新令牌转交第三方。一次只启用一版。</p>
+    <p>使用默认 DNS 可选<a href="?install=native"> B.1 · 纯直连</a>。旧模块的更新入口 <a href="?install=apple">A.2</a> 和 <a href="?install=1">V2.1.1</a> 也已移除登录转发。一次只启用一版。</p>
   </details>
   <details>
     <summary>为什么新剧情还是日文？</summary>
@@ -112,7 +112,7 @@ footer a{color:inherit}
     <p>恢复游戏原始语言与字号时，停用汉化模块，点「使用配置」，重连小火箭并重开游戏。</p>
   </details>
 </section>
-<footer><span id="routing">旧模块有第三方登录转发。C 和 B.1 仅解密游戏资源 CDN。</span><br>
+<footer><span id="routing">模块仅解密游戏 CDN。Apple 和 Google 认证请求均不解密、不重写。</span><br>
 <a href="https://github.com/ghcruise/LimbusCompany-IOS-Localization">ghcruise</a> · <a href="https://github.com/LocalizeLimbusCompany/LocalizeLimbusCompany">都市零协会</a> · <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a></footer>
 </main>
 <script>
@@ -121,7 +121,7 @@ const copy = document.getElementById('copy');
 const feedback = document.getElementById('feedback');
 const install = new URLSearchParams(location.search).get('install');
 const profiles = new Map([
-  ['apple', ['A.1', 'Apple 直连', 'LimbusStory-Direct-Apple.module']],
+  ['apple', ['A.2', 'Apple 直连', 'LimbusStory-Direct-Apple.module']],
   ['native', ['B.1', '纯直连', 'LimbusStory-Direct-Native.module']],
   ['compat', ['C', 'Google 直连', 'LimbusStory-Direct-Compat.module']]
 ]);
@@ -136,7 +136,7 @@ if (direct) {
   document.getElementById('version').textContent = '模块 V2.2' + variant;
   document.getElementById('intro').textContent = install === 'compat'
     ? '两个认证域名直连 Google 服务地址。保留证书校验，不解密、不转发登录。'
-    : install === 'apple' ? 'A.1 含第三方 Google 登录转发。建议改用 C 或 B.1。' : '登录使用当前 DNS 直连，只替换游戏汉化资源。';
+    : '登录使用当前 DNS 直连，只替换游戏汉化资源。';
   document.getElementById('notice').textContent = '先退出游戏，停用旧汉化，只启用本版。';
   document.getElementById('install-label').textContent = '用小火箭安装 ' + variant + ' 版';
   document.getElementById('profile').textContent = '边狱巴士 · 剧情大字（' + name + '）';

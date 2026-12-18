@@ -17,65 +17,52 @@ from test_quality_story import write_pack
 
 
 class InstallerTests(unittest.TestCase):
+    profiles = (installer.MODULE, installer.ALIAS, *installer.SITE_PROFILES)
+
     def test_login_hosts_precede_google_keyword_proxy(self):
         # Both generations of the iOS identity client must avoid a catch-all
         # DOMAIN-KEYWORD,google,PROXY in an otherwise node-free configuration.
-        for filename in installer.SITE_PROFILES:
+        for filename in self.profiles:
             rules = check_module.rules((dev.ROOT / filename).read_bytes())
             routes = [line for section, line in rules if section == "rule"]
-            protected = ("www.googleapis.com", "identitytoolkit.googleapis.com")
-            for host in (*protected, "securetoken.googleapis.com"):
+            protected = ("www.googleapis.com", "identitytoolkit.googleapis.com", "securetoken.googleapis.com")
+            for host in protected:
                 with self.subTest(filename=filename, host=host):
                     self.assertIn(f"DOMAIN,{host},DIRECT", routes)
             for host in protected:
                 for section, line in rules:
-                    if section == "mitm" or (section == "host" and filename != installer.COMPAT_PROFILE):
+                    if section == "mitm":
                         self.assertNotIn(host, line)
                     if section == "url rewrite" and not line.startswith("["):
-                        self.assertNotRegex(f"https://{host}/identitytoolkit/v3/relyingparty/verifyAssertion",
-                                            line.split()[0])
+                        for path in ("identitytoolkit/v3/relyingparty/verifyAssertion", "v1/token"):
+                            self.assertNotRegex(f"https://{host}/{path}", line.split()[0])
             self.assertNotIn("DOMAIN-SUFFIX,googleapis.com,DIRECT", routes)
             self.assertNotIn("DOMAIN-KEYWORD,google,DIRECT", routes)
 
-    def test_apple_direct_profiles_isolate_authentication_and_game_dns(self):
-        original = check_module.rules(check_module.BASELINE.read_bytes())
-        relay, = [line for section, line in original if section == "url rewrite" and line.endswith(" HEADER")]
+    def test_all_subscriptions_isolate_login_and_rewrite_only_game_downloads(self):
         accounts = {"appleid.apple.com", "appleid.cdn-apple.com", "account.apple.com",
                     "idmsa.apple.com", "gsa.apple.com"}
-        for variant in ("Apple", "Native", "Compat"):
-            with self.subTest(variant=variant):
-                raw = (dev.ROOT / ("LimbusStory-Direct-" + variant + ".module")).read_bytes()
+        native = check_module.rules((dev.ROOT / "LimbusStory-Direct-Native.module").read_bytes())
+        for profile in self.profiles:
+            with self.subTest(profile=profile):
+                raw = (dev.ROOT / profile).read_bytes()
                 rules = check_module.rules(raw)
                 def lines(section):
                     return [line for area, line in rules if area == section and not line.startswith("[")]
-                self.assertLessEqual({area for area, _ in rules}, {"host", "rule", "url rewrite", "mitm"})
+                self.assertLessEqual({area for area, _ in rules}, {"rule", "url rewrite", "mitm", "host"})
+                expected_hosts = (["www.googleapis.com = 74.125.140.95", "securetoken.googleapis.com = 74.125.140.95"]
+                                  if profile == installer.COMPAT_PROFILE else [])
+                self.assertEqual(lines("host"), expected_hosts)
+                self.assertEqual([row for row in rules if row[0] != "host"], native)
                 self.assertTrue(all(line.endswith(",DIRECT") for line in lines("rule")))
                 for domain in accounts:
                     self.assertIn("DOMAIN," + domain + ",DIRECT", lines("rule"))
                 for domain in ("limbuscompanyapi.com", "limbuscompanycdn.org"):
                     self.assertIn("DOMAIN-SUFFIX," + domain + ",DIRECT", lines("rule"))
                 self.assertIn("DOMAIN,xujk555444.github.io,DIRECT", lines("rule"))
-                hosts, domains, headers = [], ["*.limbuscompanycdn.org"], []
-                if variant == "Apple":
-                    google = ["securetoken.googleapis.com", "firebaselogging-pa.googleapis.com"]
-                    hosts = [host + " = saas.sin.fan" for host in google]
-                    domains.extend(google)
-                    headers.append(relay.split(" ", 1)[1])
-                if variant == "Compat":
-                    hosts = ["www.googleapis.com = 74.125.140.95", "securetoken.googleapis.com = 74.125.140.95"]
-                self.assertEqual(lines("host"), hosts)
-                self.assertEqual(lines("mitm"), ["hostname = %APPEND% " + ", ".join(domains)])
+                self.assertEqual(lines("mitm"), ["hostname = %APPEND% *.limbuscompanycdn.org"])
                 rewrites = lines("url rewrite")
-                other = [line.split(" ", 1) for line in rewrites if not line.endswith(" 302")]
-                self.assertEqual([target for _, target in other], headers)
-                if variant == "Apple":
-                    pattern = other[0][0]
-                    for domain in google:
-                        self.assertEqual(re.fullmatch(pattern, "https://" + domain + "/path").groups(),
-                                         (domain, "/path"))
-                        for bad in ("https://" + domain + ".example.org/path", "http://" + domain + "/path",
-                                    "https://" + domain + "@example.org/path"):
-                            self.assertNotRegex(bad, pattern)
+                self.assertEqual(len(rewrites), 2)
                 redirects = [line.split() for line in rewrites if line.endswith(" 302")]
                 self.assertEqual(len(redirects), 2)
                 for filename in ("localize_jp.zip", "LocalizePatchInfo.json"):
@@ -103,6 +90,9 @@ class InstallerTests(unittest.TestCase):
             self.assertIn(f'href="?install={mode}"', page)
             remote = sync_story.SITE + filename
             self.assertIn(f'href="shadowrocket://install?module={remote}"', unquote(page))
+        for text in (page, *(file.read_text(encoding="utf-8")
+                            for file in (dev.ROOT / "installer").glob("*.txt"))):
+            self.assertNotIn("proxy-module.voidfissure.de", unquote(text))
         self.assertNotIn("raw.githubusercontent.com", unquote(page))
         self.assertNotIn("/new/main?filename=", page)
 
