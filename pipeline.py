@@ -56,6 +56,18 @@ def read_report(vault, item):
         return vault.read(item, Path(tmp))
 
 
+def refresh_backup(vault, item, site=None):
+    """Keep archived modules out of the Pages tree, even during a failed restore."""
+    with tempfile.TemporaryDirectory(dir=site.parent if site else None) as tmp:
+        staging = Path(tmp) / "site"
+        archived = vault.read(item, staging)
+        current = restore_installer(staging, archived)
+        if site is not None:
+            require(not site.exists(), "Release directory already exists")
+            staging.rename(site)
+        return archived, current
+
+
 def promote(vault, attempts):
     vault.promote(today())
     note(f"第 {attempts} 次回读通过。已确认线上文件与备份一致。")
@@ -65,13 +77,14 @@ def promote(vault, attempts):
 def finish(vault):
     pending = vault.state["pending"]
     require(pending, "No pending deployment")
-    report = read_report(vault, pending)
+    report, refreshed = refresh_backup(vault, pending)
+    require(report["files"] == refreshed["files"], "Pending installer is obsolete")
     show(report)
     promote(vault, verify(SITE, report["files"]))
 
 
 def queue(vault, site, report, *, hold=False):
-    require(report["files"].keys() == set(FILES), "New releases must include all installer profiles")
+    require(report["files"].keys() == set(FILES), "Expected the C installer and its paired downloads")
     show(report, new_build=True)
     key = vault.upload(pack(site, report))
     item = {"key": key, "version": report["version"], "source": report["source"],
@@ -93,8 +106,7 @@ def prepare(vault, site, mode):
         slot = int(mode[-1])
         require(slot <= len(stable), "Selected backup slot is empty")
         record = stable[slot - 1]
-        report = vault.read(record, site)
-        refreshed = restore_installer(site, report)
+        report, refreshed = refresh_backup(vault, record, site)
         if refreshed["files"] != report["files"]:
             note(f"恢复第 {slot} 份已验证资源，继续使用当前安装页与模块。线上核验成功后锁定。")
             return queue(vault, site, refreshed, hold=True)
@@ -106,8 +118,7 @@ def prepare(vault, site, mode):
     require(mode in ("schedule", "push", "sync", "check"), "Invalid workflow mode")
     if pending and (mode in ("schedule", "check") or (mode == "push" and pending["hold"])):
         note("上一次发布尚未确认，优先复核同一候选包。")
-        report = vault.read(pending, site)
-        refreshed = restore_installer(site, report)
+        report, refreshed = refresh_backup(vault, pending, site)
         if refreshed["files"] != report["files"]:
             require(mode != "check", "Pending installer is obsolete. Resume on the next schedule.")
             note("沿用待确认的资源，更新已过期的安装页与模块。")

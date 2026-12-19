@@ -10,7 +10,7 @@ import socket
 import ssl
 
 from check_module import rules
-from package_installer import COMPAT_PROFILE
+from package_installer import MODULE
 
 HOSTS = ("www.googleapis.com", "securetoken.googleapis.com")
 # DER fingerprints for GTS Root R1–R4 from https://pki.goog/repository/
@@ -74,7 +74,7 @@ def google_context():
 
 
 def main():
-    address = route(Path(__file__).with_name(COMPAT_PROFILE).read_bytes())
+    address = route(Path(__file__).with_name(MODULE).read_bytes())
     ctx = google_context()
     ranges = [address_list(ctx, name) for name in ("goog", "cloud")]
     if not service_address(address, *ranges):

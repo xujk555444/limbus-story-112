@@ -1,6 +1,7 @@
 """Exercise the post-deploy check without waiting or using the network."""
 from http.client import IncompleteRead
 from io import BytesIO
+from itertools import combinations
 from pathlib import Path
 import tempfile
 import unittest
@@ -8,7 +9,8 @@ from unittest.mock import patch
 from zipfile import ZipFile
 
 import build_story as build
-from verify_story import AB_FILES, LEGACY_FILES, LIMITS, fingerprints, verify
+from verify_story import (AB_FILES, FILES, LEGACY_FILES, LIMITS, PREVIOUS_FILES,
+                          RETIRED_MODULES, fingerprints, verify)
 
 
 class VerifyTests(unittest.TestCase):
@@ -40,26 +42,41 @@ class VerifyTests(unittest.TestCase):
         return BytesIO((self.site / name).read_bytes())
 
     def test_success(self):
+        self.assertEqual(FILES, ("index.html", "LimbusStory-Direct-Compat.module",
+                                 "download/manifest.json", "download/localize_jp.zip"))
+        self.assertEqual(tuple(self.expected), FILES)
         self.assertEqual(verify(self.url.rstrip("/"), self.expected), 1)
-        self.assertEqual(self.requested, list(LIMITS))
+        self.assertEqual(self.requested, list(FILES))
         self.sleep.assert_not_called()
 
-    def test_legacy_readback_and_reject_partial_module_migration(self):
-        legacy = {name: self.expected[name] for name in LEGACY_FILES}
-        profiles = self.expected.keys() - legacy.keys()
-        self.assertEqual(profiles, {"LimbusStory-Direct-Apple.module", "LimbusStory-Direct-Native.module",
-                                    "LimbusStory-Direct-Compat.module"})
-        for name in profiles:
-            with self.assertRaises(ValueError):
-                verify(self.url, {**legacy, name: self.expected[name]})
+    def test_historical_readback_preserves_archive_order(self):
+        aliases = ("LimbusStory-Direct-v2.module", "LimbusCompanyIOSLocalization-direct.module")
+        ab = ("LimbusStory-Direct-Apple.module", "LimbusStory-Direct-Native.module")
+        self.assertEqual(RETIRED_MODULES, (*aliases, *ab))
+        self.assertEqual(LEGACY_FILES, ("index.html", *aliases, *FILES[2:]))
+        self.assertEqual(AB_FILES, ("index.html", *aliases, *ab, *FILES[2:]))
+        self.assertEqual(PREVIOUS_FILES, ("index.html", *aliases, *ab, *FILES[1:]))
+        for paths in (LEGACY_FILES, AB_FILES, PREVIOUS_FILES):
+            with self.subTest(layout=len(paths)):
+                self.requested.clear()
+                self.assertEqual(verify(self.url, fingerprints(self.site, reversed(paths))), 1)
+                self.assertEqual(self.requested, list(paths))
+
+    def test_reject_every_unreleased_module_combination_before_readback(self):
+        entries = fingerprints(self.site, PREVIOUS_FILES)
+        modules = [name for name in entries if name.endswith(".module")]
+        common = entries.keys() - set(modules)
+        for count in range(len(modules) + 1):
+            for selected in combinations(modules, count):
+                names = common.union(selected)
+                if any(names == set(paths) for paths in (FILES, LEGACY_FILES, AB_FILES, PREVIOUS_FILES)):
+                    continue
+                with self.subTest(modules=selected), self.assertRaises(ValueError):
+                    verify(self.url, {name: entries[name] for name in names})
         self.open.assert_not_called()
-        self.assertEqual(verify(self.url, legacy), 1)
-        self.assertEqual(self.requested, list(LEGACY_FILES))
-        self.requested.clear()
-        self.assertEqual(verify(self.url, {k: self.expected[k] for k in AB_FILES}), 1)
-        self.assertEqual(self.requested, list(AB_FILES))
-        path = self.site / "LimbusStory-Direct-Apple.module"
-        path.write_bytes(b"bad")
+
+    def test_stale_c_module_fails_even_with_matching_size(self):
+        (self.site / "LimbusStory-Direct-Compat.module").write_bytes(b"bad")
         with self.assertRaisesRegex(RuntimeError, "SHA-256"):
             verify(self.url, self.expected, delays=())
 
@@ -76,7 +93,7 @@ class VerifyTests(unittest.TestCase):
 
         self.open.side_effect = intermittently_stale
         self.assertEqual(verify(self.url, self.expected), 3)
-        self.assertEqual(self.requested, list(LIMITS) * 3)
+        self.assertEqual(self.requested, list(FILES) * 3)
         self.assertEqual([call.args[0] for call in self.sleep.call_args_list], [30, 90])
 
     def test_truncated_download_stops_after_four_attempts(self):

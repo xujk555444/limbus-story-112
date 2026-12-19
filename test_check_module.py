@@ -47,7 +47,7 @@ class DirectChecks(unittest.TestCase):
 
     def test_public_route_rejects_wildcards_split_destinations_and_customer_ranges(self):
         address = IPv4Address("74.125.140.95")
-        raw = Path(check_direct.__file__).with_name(check_direct.COMPAT_PROFILE).read_bytes()
+        raw = Path(check_direct.__file__).with_name(check_direct.MODULE).read_bytes()
         self.assertEqual(check_direct.route(raw), address)
         for bad in (raw.replace(b"www.googleapis.com =", b"*.googleapis.com ="),
                     raw.replace(str(address).encode(), b"127.0.0.1"),

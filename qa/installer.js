@@ -3,11 +3,35 @@ async (page) => {
   if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+\//.test(base)) throw new Error('Open the local installer first')
   const engine = page.context().browser().browserType().name()
   const assert = (ok,message) => { if(!ok) throw new Error(message) }
-  const url = 'https://xujk555444.github.io/limbus-story-112/LimbusStory-Direct-v2.module'
+  const url = 'https://xujk555444.github.io/limbus-story-112/LimbusStory-Direct-Compat.module'
+  const expected = 'shadowrocket://install?module='+encodeURIComponent(url)
+  const checkC = async (p,label) => {
+    assert(await p.title()==='Google 直连 · 边狱巴士剧情大字版',label+' title')
+    assert(await p.locator('#version').innerText()==='模块 V2.2C',label+' version')
+    assert(await p.locator('#profile').innerText()==='边狱巴士 · 剧情大字（Google 直连）',label+' module name')
+    assert((await p.locator('#intro').innerText()).includes('不解密、不转发登录'),label+' login disclosure')
+    assert(await p.locator('a[href^="shadowrocket:"]').count()===1,label+' extra install links')
+    assert(await p.locator('#open-shadowrocket').getAttribute('href')===expected,label+' button')
+    assert(await p.locator('#install-label').innerText()==='用小火箭安装 C 版',label+' button label')
+    assert(await p.locator('#module').inputValue()===url,label+' manual link')
+    assert(await p.locator('#save-module[download]').getAttribute('href')===url,label+' offline download')
+  }
+  // Record only the final OS handoff in this local preview. Never open a native app during QA.
+  const instrument = async route => {
+    if (route.request().resourceType()!=='document') return route.continue()
+    const res = await route.fetch()
+    const html = await res.text()
+    const call = 'location.href = link.href;'
+    assert(html.split(call).length === 2, 'unexpected handoff implementation')
+    await route.fulfill({response:res, body:html.replace(call,'(window.launches ||= []).push(link.href);')})
+  }
+  await page.route(base+'**',instrument)
   const errors = []
   page.on('pageerror', err=>errors.push(err.message))
   const out = []
   await page.goto(base)
+  await checkC(page,'default')
+  assert(!await page.evaluate(()=>window.launches),'default page must wait for a tap')
   for (const [width,height] of [[320,568],[375,667],[390,844],[430,932],[568,320],[844,390]]) {
     await page.setViewportSize({width,height})
     for(const scale of [100,200]) {
@@ -30,9 +54,7 @@ async (page) => {
   }
   await page.setViewportSize({width:320,height:568})
   await page.goto(base+'?check=copy')
-  const href=await page.locator('#open-shadowrocket').getAttribute('href')
   const manual=page.locator('#manual summary')
-  assert(decodeURIComponent(href)==='shadowrocket://install?module='+url,'link')
   await manual.click()
   const field=page.getByRole('textbox',{name:'模块下载地址'})
   const copy=page.getByRole('button',{name:'复制模块地址'})
@@ -44,7 +66,7 @@ async (page) => {
   await page.evaluate(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async()=>{throw new Error('denied')}}}))
   await copy.click()
   assert((await status.innerText()).includes('长按'),'fallback missing')
-  assert(await field.evaluate(f=>document.activeElement===f && f.selectionStart===0 && f.selectionEnd===f.value.length),'incomplete selection')
+  assert(await field.inputValue()===url && await field.evaluate(f=>document.activeElement===f && f.selectionStart===0 && f.selectionEnd===f.value.length),'incomplete selection')
   await page.screenshot({path:engine+'-fallback.png',scale:'css',fullPage:true})
   await page.goto(base+'?check=old#setup')
   assert(await page.locator('.go').isVisible(),'setup hides install')
@@ -54,56 +76,64 @@ async (page) => {
     assert(await summary.evaluate(el=>el.parentElement.open),'summary does not open')
     await summary.click()
   }
-  // Record only the final OS handoff in this local preview. Never open a native app during QA.
-  const instrument = async route => {
-    const res = await route.fetch()
-    const html = await res.text()
-    const call = 'location.href = link.href;'
-    assert(html.split(call).length === 2, 'unexpected handoff implementation')
-    await route.fulfill({response:res, body:html.replace(call,'(window.launches ||= []).push(link.href);')})
-  }
-  await page.route(base+'**',instrument)
-  const profiles = [['apple','Apple','A.2'],['native','Native','B.1'],['compat','Compat','C'],['1','v2','V2.1.1']]
-  for(const [query,variant,version] of profiles){
-    const source=variant==='v2'?url:'https://xujk555444.github.io/limbus-story-112/LimbusStory-Direct-'+variant+'.module'
-    const expected='shadowrocket://install?module='+encodeURIComponent(source)
+  const queries = ['compat','1','apple','native']
+  for(const query of queries){
     await page.goto(base+'?install='+query)
     const launches=await page.evaluate(()=>window.launches)
     assert(launches?.length===1&&launches[0]===expected,query+' auto handoff')
-    assert(await page.locator('#open-shadowrocket').getAttribute('href')===expected,query+' button')
-    assert((await page.locator('#version').innerText()).endsWith(version),query+' version')
-    if (query==='compat') assert((await page.locator('#intro').innerText()).includes('不解密'),'login disclosure')
-    assert(await page.locator('#module').inputValue()===source,query+' manual link')
-    assert(await page.locator('#save-module[download]').getAttribute('href')===source,query+' offline download')
+    await checkC(page,query)
     assert(await page.locator('#manual summary').evaluate(e=>e.getBoundingClientRect().bottom<=innerHeight),query+' manual below fold')
-    await page.setViewportSize({width:390,height:844})
-    if(variant!=='v2')await page.screenshot({path:engine+'-'+query+'.png',scale:'css',fullPage:true})
-    await page.setViewportSize({width:320,height:568})
+    if(query==='compat'){
+      await page.setViewportSize({width:390,height:844})
+      await page.screenshot({path:engine+'-compat.png',scale:'css',fullPage:true})
+      await page.setViewportSize({width:320,height:568})
+    }
     await manual.click()
     await page.evaluate(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async value=>{window.copied=value}}}))
     await copy.click()
-    assert(await page.evaluate(()=>window.copied)===source,query+' clipboard')
+    assert(await page.evaluate(()=>window.copied)===url,query+' clipboard')
     await page.evaluate(()=>document.documentElement.style.fontSize='200%')
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),query+' large type overflow')
   }
-  await page.goto(base+'?install=https://example.org/untrusted.module')
-  assert(!await page.evaluate(()=>window.launches),'unknown module must not launch')
-  await page.unroute(base+'**',instrument)
+  const changeHash = hash => page.evaluate(value=>new Promise(resolve=>{
+    window.addEventListener('hashchange',()=>resolve(window.launches || []),{once:true})
+    location.hash=value
+  }),hash)
+  await page.goto(base+'#install')
+  await checkC(page,'#install')
+  const initial=await page.evaluate(()=>window.launches)
+  assert(initial?.length===1 && initial[0]===expected,'bookmark handoff')
+  assert((await changeHash('#setup')).length===1,'unrelated hash handoff')
+  const repeated=await changeHash('#install')
+  assert(repeated.length===2 && repeated[1]===expected,'same-document bookmark handoff')
+  const rejected = [
+    '?install=https://example.org/untrusted.module', '?install=', '?install=compat&install=apple',
+    '?install=compat&install=compat', '?install=unknown&install=compat', '?install=compat&other=1',
+    '?install=1#setup', '?install=compat#install', '?install=unknown#install', '?other=1'
+  ]
+  for(const query of rejected){
+    await page.goto(base+query)
+    assert(!await page.evaluate(()=>window.launches),query+' must not launch')
+    await checkC(page,query)
+  }
+  assert((await changeHash('#install')).length===0,'unknown query with hashchange must not launch')
   await page.setViewportSize({width:390,height:844})
   await page.goto(base)
+  await page.unroute(base+'**',instrument)
   assert(!errors.length,errors.join(';'))
   const noJS=await (async (page) => {
    const browser=page.context().browser()
    const c=await browser.newContext({javaScriptEnabled:false,viewport:{width:320,height:568},isMobile:true,hasTouch:true})
    const p=await c.newPage()
    try {
-     await p.goto(base+'?install=1')
-     await p.locator('#manual summary').click()
-     const text=await p.locator('#module').inputValue()
-     const link=await p.locator('#open-shadowrocket').getAttribute('href')
-     if(!await p.locator('#module').isVisible() || await p.locator('#copy').isVisible() || decodeURIComponent(link)!=='shadowrocket://install?module='+text) throw new Error('no-js fallback')
+     for(const query of ['', '?install=compat', '?install=1']){
+       await p.goto(base+query)
+       await checkC(p,'no-js '+query)
+       await p.locator('#manual summary').click()
+       assert(await p.locator('#module').isVisible() && !await p.locator('#copy').isVisible(),'no-js fallback')
+     }
      return 'no-js manual OK'
    } finally { await c.close() }
   })(page)
-  return {engine, noJS, cases:out.length, handoffs:profiles.length, maxOverflow:Math.max(...out.map(x=>x.overflow)), smallestTarget:Math.min(...out.map(x=>x.tapMinimum)), portrait:out.filter(x=>x.scale===100&&x.width<=430), clipboard:'stub success+denial', oldLink:'install visible',errors}
+  return {engine, noJS, cases:out.length, handoffs:queries.length, bookmark:'initial + hashchange', rejected:rejected.length, maxOverflow:Math.max(...out.map(x=>x.overflow)), smallestTarget:Math.min(...out.map(x=>x.tapMinimum)), portrait:out.filter(x=>x.scale===100&&x.width<=430), clipboard:'stub success+denial', oldLink:'install visible',errors}
 }

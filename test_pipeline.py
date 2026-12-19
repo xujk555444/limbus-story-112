@@ -12,13 +12,14 @@ from unittest.mock import patch
 from urllib.error import HTTPError
 from urllib.request import HTTPRedirectHandler
 from urllib.response import addinfourl
-from zipfile import ZIP_STORED, ZipFile
+from zipfile import ZIP_STORED, ZipFile, ZipInfo
 
 import pipeline as p
 import stable_story as stable
 import sync_story as sync
 from test_quality_story import write_pack, STORY, data
-from verify_story import AB_FILES, LEGACY_FILES, fingerprints
+from verify_story import (AB_FILES, FILES, LEGACY_FILES, PREVIOUS_FILES,
+                          RETIRED_MODULES, fingerprints)
 
 
 class DraftAPITests(unittest.TestCase):
@@ -326,31 +327,62 @@ class Lifecycle(unittest.TestCase):
         self.assertTrue(self.run_mode("push"))
         self.assertEqual(self.state["pending"]["key"], self.state["stable"][0]["key"])
 
-    def test_old_backups_restore_exactly_and_new_releases_require_all_profiles(self):
+    def archived_installer(self, record, paths):
+        """Build a historical fixture independently of the production archive writer."""
+        site = self.root / f"archived-{len(paths)}"
+        report = self.v.read(record, site)
+        if sync.MODULE not in paths:
+            (site / sync.MODULE).unlink()
+        if paths != FILES:
+            (site / "index.html").write_bytes(b"old installer")
+        obsolete = (sync.ROOT / "upstream-direct.txt").read_bytes()
+        for name in paths:
+            if name.endswith(".module"):
+                (site / name).write_bytes(obsolete)
+        report["files"] = fingerprints(site, paths)
+        raw = io.BytesIO()
+        with ZipFile(raw, "w") as archive:
+            for name in (*paths, "report.json"):
+                entry = ZipInfo(name)
+                entry.create_system = 3
+                content = (json.dumps(report, sort_keys=True, ensure_ascii=False).encode()
+                           if name == "report.json" else (site / name).read_bytes())
+                archive.writestr(entry, content)
+        return {**record, "key": self.v.upload(raw.getvalue()),
+                "index": report["files"]["index.html"]["sha256"]}
+
+    def assert_current_site(self, expected):
+        self.assertEqual({f.relative_to(self.site).as_posix() for f in self.site.rglob("*") if f.is_file()},
+                         set(FILES))
+        self.assertEqual(fingerprints(self.site), expected)
+        self.assertEqual((self.site / sync.MODULE).read_bytes(), (sync.ROOT / sync.MODULE).read_bytes())
+
+    def test_old_backups_repack_byte_for_byte_but_cannot_be_queued(self):
         self.deploy("push")
-        site = self.root / "original"
+        for paths in (LEGACY_FILES, AB_FILES, PREVIOUS_FILES):
+            with self.subTest(layout=len(paths)):
+                record = self.archived_installer(self.state["stable"][0], paths)
+                site = self.root / f"recovered-{len(paths)}"
+                report = self.v.read(record, site)
+                self.assertEqual(set(report["files"]), set(paths))
+                self.assertEqual(stable.pack(site, report), self.blobs[record["key"]])
+                with self.assertRaises(ValueError):
+                    p.queue(self.v, site, report)
+                self.assertIsNone(self.state["pending"])
+
+    def test_unreported_files_block_pack_and_queue(self):
+        self.deploy("push")
+        site = self.root / "extra"
         report = self.v.read(self.state["stable"][0], site)
-        for name in ("LimbusStory-Direct-Compat.module", "LimbusStory-Direct-Apple.module",
-                     "LimbusStory-Direct-Native.module"):
-            self.assertEqual((site / name).read_bytes(), (sync.ROOT / name).read_bytes())
-            del report["files"][name]
-            with self.assertRaises(ValueError):
-                p.queue(self.v, site, report)
-            with self.assertRaises(ValueError):
-                stable.pack(site, report)
-            (site / name).unlink()
-            if name == "LimbusStory-Direct-Compat.module":
-                seven = stable.pack(site, report)
-                old_ab = self.root / "legacy-ab"
-                self.assertEqual(stable.unpack(seven, stable.filename(seven), old_ab), report)
-                self.assertEqual(stable.pack(old_ab, report), seven)
-                self.assertEqual(set(report["files"]), set(AB_FILES))
-        raw = stable.pack(site, report)
-        old = self.root / "legacy"
-        self.assertEqual(stable.unpack(raw, stable.filename(raw), old), report)
-        self.assertEqual(stable.pack(old, report), raw)
-        self.assertEqual({f.relative_to(old).as_posix() for f in old.rglob("*") if f.is_file()},
-                         set(LEGACY_FILES))
+        for name in (*RETIRED_MODULES, "download/unlisted.module", "unexpected.txt"):
+            with self.subTest(extra=name):
+                (site / name).write_bytes(b"unlisted")
+                with self.assertRaises(ValueError):
+                    stable.pack(site, report)
+                with self.assertRaises(ValueError):
+                    p.queue(self.v, site, report)
+                self.assertIsNone(self.state["pending"])
+                (site / name).unlink()
 
     def test_backup_key_is_reproducible_on_windows_and_linux(self):
         self.deploy("push")
@@ -366,56 +398,62 @@ class Lifecycle(unittest.TestCase):
                 self.assertEqual(stable.filename(rebuilt), key)
 
     def test_restore_preserves_old_resources_without_republishing_old_auth_rules(self):
-        self.deploy("push")
-        record = self.state["stable"][0]
-        old_site = self.root / "old-installer"
-        report = self.v.read(record, old_site)
-        for name in sync.SITE_PROFILES:
-            (old_site / name).unlink()
-        (old_site / sync.MODULE).write_bytes((sync.ROOT / "upstream-direct.txt").read_bytes())
-        report["files"] = fingerprints(old_site, LEGACY_FILES)
-        old_key = self.v.upload(stable.pack(old_site, report))
-        self.v.save(stable=[{**record, "key": old_key}])
+        original = self.deploy("push")
+        first = self.state["stable"][0]
         self.release(2)
         self.deploy()
-        self.assertTrue(self.run_mode("restore-2"))
-        self.assertNotEqual(self.state["pending"]["key"], old_key)
-        self.assertTrue(self.state["pending"]["hold"])
-        self.assertIn(old_key, self.blobs)
-        for name in sync.LIMITS:
-            path = "download/" + name
-            self.assertEqual((self.site / path).read_bytes(), (old_site / path).read_bytes())
-        for name in (sync.MODULE, sync.ALIAS, *sync.SITE_PROFILES):
-            self.assertEqual((self.site / name).read_bytes(), (sync.ROOT / name).read_bytes())
-        self.assertIn("<strong>v1</strong>", (self.site / "index.html").read_text(encoding="utf-8"))
-        p.finish(self.v)
-        self.assertTrue(self.state["held"])
-        self.assertEqual(self.state["stable"][0]["version"], "v1")
+        second = self.state["stable"][0]
+        for paths in (LEGACY_FILES, AB_FILES, PREVIOUS_FILES):
+            with self.subTest(layout=len(paths)):
+                old = self.archived_installer(first, paths)
+                self.v.save(stable=[second, old], held=False)
+                self.assertTrue(self.run_mode("restore-2"))
+                self.assertNotEqual(self.state["pending"]["key"], old["key"])
+                self.assertTrue(self.state["pending"]["hold"])
+                self.assertIn(old["key"], self.blobs)
+                self.assert_current_site(original)
+                p.finish(self.v)
+                self.assertTrue(self.state["held"])
+                self.assertEqual(self.state["stable"][0]["version"], "v1")
+
+    def test_failed_installer_refresh_leaves_no_archived_modules_in_publish_directory(self):
+        self.deploy("push")
+        old = self.archived_installer(self.state["stable"][0], PREVIOUS_FILES)
+        self.v.save(stable=[old])
+        with patch("pipeline.restore_installer", side_effect=OSError("interrupted")):
+            with self.assertRaisesRegex(OSError, "interrupted"):
+                self.run_mode("restore-1")
+        self.assertFalse(self.site.exists())
+        self.assertIsNone(self.state["pending"])
+        self.assertEqual(self.state["stable"], [old])
 
     def test_pending_restore_with_retired_auth_rules_must_be_refreshed_before_promotion(self):
         original = self.deploy("push")
         active = self.state["stable"][0]
-        site = self.root / "previous-rules"
-        report = self.v.read(active, site)
-        # A complete eight-file archive can still contain a retired authentication route.
-        (site / sync.SITE_PROFILES[0]).write_bytes((sync.ROOT / "upstream-direct.txt").read_bytes())
-        report["files"] = fingerprints(site)
-        obsolete = self.v.upload(stable.pack(site, report))
-        pending = {**active, "key": obsolete, "hold": True}
-        self.v.save(pending=pending)
-        self.verify.reset_mock()
-        with self.assertRaisesRegex(ValueError, "obsolete"):
-            self.run_mode("check")
-        self.assertEqual(self.state["pending"], pending)
-        self.verify.assert_not_called()
-        self.assertTrue(self.run_mode("schedule"))
-        self.assertEqual(fingerprints(self.site), original)
-        self.assertTrue(self.state["pending"]["hold"])
-        self.assertNotEqual(self.state["pending"]["key"], obsolete)
-        p.finish(self.v)
-        self.assertTrue(self.state["held"])
-        self.assertIsNone(self.state["pending"])
-        self.assertEqual(self.verify.call_args.args[1], original)
+        self.release(2)
+        self.deploy()
+        self.latest.reset_mock()
+        # Both an old eight-file archive and a four-file one can have expired auth rules.
+        for paths, mode in ((PREVIOUS_FILES, "schedule"), (FILES, "push")):
+            with self.subTest(layout=len(paths), mode=mode):
+                pending = {**self.archived_installer(active, paths), "hold": True}
+                self.v.save(pending=pending, held=False)
+                self.verify.reset_mock()
+                with self.assertRaisesRegex(ValueError, "obsolete"):
+                    p.finish(self.v)
+                with self.assertRaisesRegex(ValueError, "obsolete"):
+                    self.run_mode("check")
+                self.assertEqual(self.state["pending"], pending)
+                self.verify.assert_not_called()
+                self.assertTrue(self.run_mode(mode))
+                self.assert_current_site(original)
+                self.assertTrue(self.state["pending"]["hold"])
+                self.assertNotEqual(self.state["pending"]["key"], pending["key"])
+                p.finish(self.v)
+                self.assertTrue(self.state["held"])
+                self.assertIsNone(self.state["pending"])
+                self.assertEqual(self.verify.call_args.args[1], original)
+        self.latest.assert_not_called()
 
     def test_reject_broken_backup_and_invalid_restore(self):
         self.deploy("push")

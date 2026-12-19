@@ -17,125 +17,103 @@ from test_quality_story import write_pack
 
 
 class InstallerTests(unittest.TestCase):
-    profiles = (installer.MODULE, installer.ALIAS, *installer.SITE_PROFILES)
+    accounts = {"appleid.apple.com", "appleid.cdn-apple.com", "account.apple.com",
+                "idmsa.apple.com", "gsa.apple.com", "www.googleapis.com",
+                "identitytoolkit.googleapis.com", "securetoken.googleapis.com"}
 
-    def test_login_hosts_precede_google_keyword_proxy(self):
-        # Both generations of the iOS identity client must avoid a catch-all
-        # DOMAIN-KEYWORD,google,PROXY in an otherwise node-free configuration.
-        for filename in self.profiles:
-            rules = check_module.rules((dev.ROOT / filename).read_bytes())
-            routes = [line for section, line in rules if section == "rule"]
-            protected = ("www.googleapis.com", "identitytoolkit.googleapis.com", "securetoken.googleapis.com")
-            for host in protected:
-                with self.subTest(filename=filename, host=host):
-                    self.assertIn(f"DOMAIN,{host},DIRECT", routes)
-            for host in protected:
-                for section, line in rules:
-                    if section == "mitm":
-                        self.assertNotIn(host, line)
-                    if section == "url rewrite" and not line.startswith("["):
-                        for path in ("identitytoolkit/v3/relyingparty/verifyAssertion", "v1/token"):
-                            self.assertNotRegex(f"https://{host}/{path}", line.split()[0])
-            self.assertNotIn("DOMAIN-SUFFIX,googleapis.com,DIRECT", routes)
-            self.assertNotIn("DOMAIN-KEYWORD,google,DIRECT", routes)
+    def setUp(self):
+        self.rules = check_module.rules((dev.ROOT / installer.MODULE).read_bytes())
 
-    def test_all_subscriptions_isolate_login_and_rewrite_only_game_downloads(self):
-        accounts = {"appleid.apple.com", "appleid.cdn-apple.com", "account.apple.com",
-                    "idmsa.apple.com", "gsa.apple.com"}
-        native = check_module.rules((dev.ROOT / "LimbusStory-Direct-Native.module").read_bytes())
-        for profile in self.profiles:
-            with self.subTest(profile=profile):
-                raw = (dev.ROOT / profile).read_bytes()
-                rules = check_module.rules(raw)
-                def lines(section):
-                    return [line for area, line in rules if area == section and not line.startswith("[")]
-                self.assertLessEqual({area for area, _ in rules}, {"rule", "url rewrite", "mitm", "host"})
-                expected_hosts = (["www.googleapis.com = 74.125.140.95", "securetoken.googleapis.com = 74.125.140.95"]
-                                  if profile == installer.COMPAT_PROFILE else [])
-                self.assertEqual(lines("host"), expected_hosts)
-                self.assertEqual([row for row in rules if row[0] != "host"], native)
-                self.assertTrue(all(line.endswith(",DIRECT") for line in lines("rule")))
-                for domain in accounts:
-                    self.assertIn("DOMAIN," + domain + ",DIRECT", lines("rule"))
-                for domain in ("limbuscompanyapi.com", "limbuscompanycdn.org"):
-                    self.assertIn("DOMAIN-SUFFIX," + domain + ",DIRECT", lines("rule"))
-                self.assertIn("DOMAIN,xujk555444.github.io,DIRECT", lines("rule"))
-                self.assertEqual(lines("mitm"), ["hostname = %APPEND% *.limbuscompanycdn.org"])
-                rewrites = lines("url rewrite")
-                self.assertEqual(len(rewrites), 2)
-                redirects = [line.split() for line in rewrites if line.endswith(" 302")]
-                self.assertEqual(len(redirects), 2)
-                for filename in ("localize_jp.zip", "LocalizePatchInfo.json"):
-                    target = "manifest.json" if filename.endswith(".json") else filename
-                    for folder in ("", "v1/ios/"):
-                        url = "https://downloadcommon.limbuscompanycdn.org/" + folder + filename + "?v=1"
-                        self.assertEqual([dest for pat, dest, _ in redirects if re.search(pat, url)],
-                                         [sync_story.SITE + "download/" + target])
-                    for host in (*accounts, "example.limbuscompanyapi.com", "xujk555444.github.io",
-                                 "downloadcommon.limbuscompanycdn.org.example.org"):
-                        for line in rewrites:
-                            self.assertNotRegex("https://" + host + "/" + filename, line.split()[0])
-                    for pattern, _, _ in redirects:
+    def lines(self, section):
+        return [value for area, value in self.rules if area == section and not value.startswith("[")]
+
+    def test_only_reviewed_google_hosts_have_a_fixed_destination(self):
+        self.assertEqual({area for area, _ in self.rules}, {"host", "rule", "url rewrite", "mitm"})
+        self.assertEqual(self.lines("host"), ["www.googleapis.com = 74.125.140.95",
+                                               "securetoken.googleapis.com = 74.125.140.95"])
+        routes = self.lines("rule")
+        for host in self.accounts | {urlsplit(sync_story.SITE).hostname}:
+            self.assertIn(f"DOMAIN,{host},DIRECT", routes)
+        for host in ("limbuscompanyapi.com", "limbuscompanycdn.org"):
+            self.assertIn(f"DOMAIN-SUFFIX,{host},DIRECT", routes)
+        self.assertTrue(all(line.endswith(",DIRECT") for line in routes))
+        self.assertNotIn("DOMAIN-SUFFIX,googleapis.com,DIRECT", routes)
+        self.assertNotIn("DOMAIN-KEYWORD,google,DIRECT", routes)
+
+    def test_authentication_never_decrypted_or_rewritten(self):
+        self.assertEqual(self.lines("mitm"), ["hostname = %APPEND% *.limbuscompanycdn.org"])
+        rewrites = self.lines("url rewrite")
+        self.assertEqual(len(rewrites), 2)
+        protected = self.accounts | {"www.limbuscompanyapi.com", "firebaselogging-pa.googleapis.com",
+                                     "downloadcommon.limbuscompanycdn.org.example.org",
+                                     urlsplit(sync_story.SITE).hostname}
+        for line in rewrites:
+            pattern, target, method = line.split()
+            self.assertEqual(method, "302")
+            self.assertIn(target, [sync_story.SITE + "download/" + name for name in sync_story.LIMITS])
+            for host in protected:
+                for path in ("identitytoolkit/v3/relyingparty/verifyAssertion", "v1/token", "login",
+                             "localize_jp.zip", "LocalizePatchInfo.json"):
+                    self.assertNotRegex(f"https://{host}/{path}", pattern)
+
+    def test_only_the_two_cdn_files_redirect_without_loops(self):
+        rules = [line.split() for line in self.lines("url rewrite")]
+        for name in sync_story.LIMITS:
+            target = sync_story.SITE + "download/" + name
+            source = "LocalizePatchInfo.json" if name.endswith(".json") else name
+            for folder in ("", "v1/ios/"):
+                for suffix in ("", "?version=1", "?version=1&v=2"):
+                    url = "https://downloadcommon.limbuscompanycdn.org/" + folder + source + suffix
+                    self.assertEqual([dest for pat, dest, _ in rules if re.search(pat, url)], [target])
+                    for pat, _, _ in rules:
+                        self.assertNotRegex(target + suffix, pat)
                         self.assertNotRegex("https://downloadcommon.limbuscompanycdn.org/status?file=" +
-                                            filename, pattern)
+                                            source, pat)
 
-    def test_install_links_and_release_marker(self):
+    def test_one_install_target_even_without_javascript(self):
         page = (dev.ROOT / "index.html").read_text(encoding="utf-8")
         self.assertEqual(len(sync_story.MARKER.findall(page)), 1)
         self.assertEqual(page.count(sync_story.RELEASE_SLOT), 1)
-        module = sync_story.SITE + "LimbusStory-Direct-v2.module"
-        self.assertIn(f'href="shadowrocket://install?module={module}"', unquote(page))
-        self.assertIn(f'>{module}</textarea>', page)
-        for mode, filename in zip(("apple", "native", "compat"), installer.SITE_PROFILES, strict=True):
-            self.assertIn(f'href="?install={mode}"', page)
-            remote = sync_story.SITE + filename
-            self.assertIn(f'href="shadowrocket://install?module={remote}"', unquote(page))
-        for text in (page, *(file.read_text(encoding="utf-8")
-                            for file in (dev.ROOT / "installer").glob("*.txt"))):
-            self.assertNotIn("proxy-module.voidfissure.de", unquote(text))
-        self.assertNotIn("raw.githubusercontent.com", unquote(page))
-        self.assertNotIn("/new/main?filename=", page)
+        module = sync_story.SITE + installer.MODULE
+        self.assertEqual(installer.MODULE, "LimbusStory-Direct-Compat.module")
+        self.assertEqual({p.name for p in dev.ROOT.glob("*.module")}, {installer.MODULE})
+        html = unquote(page)
+        self.assertIn(f'href="shadowrocket://install?module={module}"', html)
+        self.assertIn(f'href="{module}"', html)
+        self.assertIn(f'>{module}</textarea>', html)
+        self.assertIn("剧情大字（Google 直连）", html)
+        self.assertIn("用小火箭安装 C 版", html)
+        for bookmark in ("?install=compat", "?install=1", "?install=apple", "?install=native", "#install"):
+            self.assertIn(bookmark, html)
+        for text in (html, (dev.ROOT / "installer" / installer.GUIDE).read_text(encoding="utf-8")):
+            self.assertNotIn("proxy-module.voidfissure.de", text)
+            self.assertNotIn("raw.githubusercontent.com", text)
+            self.assertEqual(set(re.findall(r"[A-Za-z0-9_-]+\.module", text)), {installer.MODULE})
+        self.assertNotIn("/new/main?filename=", html)
 
-    def test_module_aliases_and_direct_downloads(self):
-        rules = check_module.rules((dev.ROOT / "LimbusStory-Direct-v2.module").read_bytes())
-        alias = check_module.rules((dev.ROOT / check_module.MODULE).read_bytes())
-        self.assertEqual(rules, alias)
-        self.assertIn(("rule", "DOMAIN," + urlsplit(sync_story.SITE).hostname + ",DIRECT"), rules)
-        for name in sync_story.LIMITS:
-            target = sync_story.SITE + "download/" + name
-            matches = [line for area, line in rules
-                       if area == "url rewrite" and line.split()[-2:] == [target, "302"]]
-            self.assertEqual(len(matches), 1, target)
-            pattern = re.compile(matches[0].split()[0])
-            source = "LocalizePatchInfo.json" if name.endswith(".json") else name
-            for suffix in ("", "?version=1"):
-                self.assertRegex("https://downloadcommon.limbuscompanycdn.org/v1/" + source + suffix, pattern)
-                self.assertNotRegex(target + suffix, pattern)
-                self.assertNotRegex("https://example.org/v1/" + source + suffix, pattern)
-
-    def test_local_zip_uses_current_module_and_guide(self):
+    def test_offline_package_contains_just_the_same_c_profile_and_guide(self):
         assets = installer.files()
         guide = assets[installer.GUIDE].decode("utf-8")
         first_link = next(line for line in guide.splitlines() if line.startswith("https://"))
         self.assertEqual(first_link, sync_story.SITE + "?install=compat")
-        self.assertEqual(assets["小火箭直达二维码.png"],
-                         (dev.ROOT / "installer" / "直连C-扫码导入.png").read_bytes())
-        for url in (installer.COMPAT_PROFILE, "?install=1", installer.MODULE,
-                    "download/manifest.json", "download/localize_jp.zip"):
+        for url in (installer.MODULE, "download/manifest.json", "download/localize_jp.zip"):
             self.assertIn(sync_story.SITE + url, guide.splitlines())
+        self.assertEqual(assets[installer.MODULE], (dev.ROOT / installer.MODULE).read_bytes())
         with ZipFile(BytesIO(assets[installer.PACKAGE])) as archive:
             path = "Modules/" + installer.MODULE
             self.assertEqual(archive.namelist(), [path, installer.GUIDE])
-            self.assertEqual(archive.read(path), assets[installer.ALIAS])
+            self.assertEqual(archive.read(path), assets[installer.MODULE])
             self.assertEqual(archive.read(installer.GUIDE), assets[installer.GUIDE])
-        with ZipFile(BytesIO(assets[installer.APPLE_PACKAGE])) as archive:
-            self.assertEqual(archive.namelist(), ["Modules/LimbusStory-Direct-Apple.module",
-                                                  "Modules/LimbusStory-Direct-Native.module",
-                                                  "Modules/LimbusStory-Direct-Compat.module",
-                                                  installer.APPLE_GUIDE])
-            for name in archive.namelist():
-                folder = dev.ROOT if name.startswith("Modules/") else dev.ROOT / "installer"
-                self.assertEqual(archive.read(name), (folder / Path(name).name).read_bytes())
+
+    def test_qr_files_match_the_decoded_c_install_links(self):
+        # The images were decoded at three scales. Keep CI independent of OpenCV.
+        expected = {
+            "扫码安装.png": "ea55209d11647eb0df46e0d4ef8ac2ebd91ee490cb7e09663e7d703054a103c7",
+            "小火箭直达二维码.png": "be2d3fea3cd68a1d3831c1785c2cd03e9ba7cf915ff2293e592ff10427b45129",
+        }
+        assets = installer.files()
+        self.assertEqual({name: hashlib.sha256(raw).hexdigest() for name, raw in assets.items()
+                          if name.endswith(".png")}, expected)
 
 
 class LaunchArchiveTests(unittest.TestCase):

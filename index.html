@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex,nofollow">
-<title>边狱巴士 · 剧情大字版</title>
+<title>Google 直连 · 边狱巴士剧情大字版</title>
 <meta name="story-source" content="2f11d7618f51f8f93735f229">
 <style>
 :root{color-scheme:dark;--gold:#ffc359;--muted:#c9c5bb;--line:#424241}
@@ -49,10 +49,10 @@ footer a{color:inherit}
 </head>
 <body>
 <main>
-<header><mark>iOS</mark> <b id="version">模块 V2.1.1</b> <span>无节点直连 · 免脚本</span></header>
+<header><mark>iOS</mark> <b id="version">模块 V2.2C</b> <span>无节点直连 · 免脚本</span></header>
 <h1>边狱巴士 <b>剧情大字版</b></h1>
-<p id="intro">剧情对白和旁白放大 4% 至 12%，超长句和特殊排版保持原样。</p>
-<p id="notice">旧版请更新。本版只解密游戏 CDN，不转发登录。</p>
+<p id="intro">两个认证域名直连 Google 服务地址。保留证书校验，不解密、不转发登录。</p>
+<p id="notice">先退出游戏，停用旧汉化，只启用本版。</p>
 
 <section class="install" aria-label="安装模块">
   <details>
@@ -66,83 +66,62 @@ footer a{color:inherit}
     <p><a href="https://github.com/ghcruise/LimbusCompany-IOS-Localization#使用方法">查看原作者的配置说明</a></p>
   </details>
   <noscript>
-    <p>脚本未启用，请按版本选择。下方大按钮和地址对应 V2.1.1。</p>
-    <p><a href="shadowrocket://install?module=https%3A%2F%2Fxujk555444.github.io%2Flimbus-story-112%2FLimbusStory-Direct-Apple.module">安装 A.2 · Apple 直连</a>　<a href="shadowrocket://install?module=https%3A%2F%2Fxujk555444.github.io%2Flimbus-story-112%2FLimbusStory-Direct-Native.module">安装 B.1 · 纯直连</a></p>
-    <p><a href="shadowrocket://install?module=https%3A%2F%2Fxujk555444.github.io%2Flimbus-story-112%2FLimbusStory-Direct-Compat.module">安装 C · Google 直连</a>（两个域名使用 Google 服务地址）</p>
+    <p>请点下方按钮安装，或展开「没有跳转或下载超时？」手动复制地址。</p>
   </noscript>
-  <a class="go" id="open-shadowrocket" href="shadowrocket://install?module=https%3A%2F%2Fxujk555444.github.io%2Flimbus-story-112%2FLimbusStory-Direct-v2.module">
+  <a class="go" id="open-shadowrocket" href="shadowrocket://install?module=https%3A%2F%2Fxujk555444.github.io%2Flimbus-story-112%2FLimbusStory-Direct-Compat.module">
     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M8 16c-3-2 2-12 13-13 0 11-10 16-13 13Z"/><path d="m10 9-4 .5L3 13l5 .3M15 14l-.5 4-3.5 3-.3-5M6 17l-3 4 4-2"/><circle cx="15.5" cy="8.5" r="1.7"/></svg>
-    <span id="install-label">用 Shadowrocket 安装</span>
+    <span id="install-label">用小火箭安装 C 版</span>
   </a>
   <details id="manual">
     <summary>没有跳转或下载超时？</summary>
     <p>请用 Safari 打开本页。也可复制地址，到「配置 → 模块 → ＋」粘贴。</p>
     <button type="button" id="copy" hidden>复制模块地址</button>
     <p id="feedback" role="status"></p>
-    <textarea id="module" rows="3" aria-label="模块下载地址" readonly spellcheck="false">https://xujk555444.github.io/limbus-story-112/LimbusStory-Direct-v2.module</textarea>
-    <p>小火箭提示 TLS 错误时，可用 Safari <a id="save-module" href="https://xujk555444.github.io/limbus-story-112/LimbusStory-Direct-v2.module" download>下载本版模块</a>。在「文件」中将它移到「iCloud 云盘 → Shadowrocket → Modules」，回小火箭启用并重新使用配置。</p>
+    <textarea id="module" rows="3" aria-label="模块下载地址" readonly spellcheck="false">https://xujk555444.github.io/limbus-story-112/LimbusStory-Direct-Compat.module</textarea>
+    <p>也可用 Safari <a id="save-module" href="https://xujk555444.github.io/limbus-story-112/LimbusStory-Direct-Compat.module" download>下载 C 版模块</a>。在「文件」中将它移到「iCloud 云盘 → Shadowrocket → Modules」，回小火箭启用并重新使用配置。</p>
   </details>
 </section>
 
 <section class="guide">
   <h2>导入后，完成这三步</h2>
   <ol>
-    <li><strong>只启用一个汉化模块。</strong>在「配置 → 模块」里启用「<span id="profile">边狱巴士 · 剧情大字 V2（免脚本直连）</span>」，停用其他边狱汉化模块和重写。</li>
+    <li><strong>只启用一个汉化模块。</strong>在「配置 → 模块」里启用「<span id="profile">边狱巴士 · 剧情大字（Google 直连）</span>」，停用其他边狱汉化模块和重写。</li>
     <li><strong>全局路由选「配置」。</strong>点当前配置，选择「使用配置」，再重连小火箭。</li>
-    <li id="check-game"><strong>游戏语言选「日语」。</strong>完全退出游戏后重开，等资源检查结束，到「剧院」回看已汉化的剧情。</li>
+    <li id="check-game"><strong>用 Apple 登录原账号。</strong>进大厅核对等级和角色，完全退出游戏再重开，确认仍能登录。游戏语言保持「日语」即可查看大字剧情。</li>
   </ol>
 </section>
 
 <section class="help" aria-label="更新与恢复">
   <details id="login-help">
     <summary>点 Apple 登录后又回到登录界面？</summary>
-    <p>如果点 START 又要登录，先退出游戏，停用其他汉化，只<a href="?install=compat">安装 C · Google 直连</a>。重新使用配置并重连。游客进大厅不能代替原账号登录。</p>
-    <p>C 版让所有应用访问 www.googleapis.com 和 securetoken.googleapis.com 时连接 Google 服务地址 74.125.140.95。保留原域名和证书校验。若当前线路不可达，停用 C 后可换用 Wi-Fi 或蜂窝网络。</p>
-    <p>使用默认 DNS 可选<a href="?install=native"> B.1 · 纯直连</a>。旧模块的更新入口 <a href="?install=apple">A.2</a> 和 <a href="?install=1">V2.1.1</a> 也已移除登录转发。一次只启用一版。</p>
+    <p>如果点 START 又要登录，先退出游戏，确认只启用了 C 版，重新使用配置并重连。游客进大厅不能代替原账号登录。</p>
+    <p>若当前线路不可达，可切换 Wi-Fi 或蜂窝网络。遇到证书错误，请停用 C 版并重连，不要忽略错误。</p>
+  </details>
+  <details>
+    <summary>C 版会影响其他应用吗？</summary>
+    <p>启用期间，所有应用访问 www.googleapis.com 和 securetoken.googleapis.com 时都会连接到 Google 服务地址 74.125.140.95，保留原域名和 TLS 证书校验。停用 C 版，重新使用配置并重连，即可取消这两条映射。</p>
   </details>
   <details>
     <summary>为什么新剧情还是日文？</summary>
+    <p>等资源检查结束，到「剧院」回看已汉化的剧情。对白和旁白放大 4% 至 12%，超长句和特殊排版保持原样。</p>
     <p>如果旧剧情有中文，先等译文和 <a href="https://github.com/ghcruise/LimbusCompany-IOS-Localization/releases/latest">iOS 适配包</a>更新。本站定时检查，发布后重开游戏即可获取，无需反复导入模块。</p>
     <!-- story-release -->
     <p><a href="https://github.com/xujk555444/limbus-story-112/actions/workflows/story.yml">查看云端更新记录</a></p>
   </details>
   <details>
     <summary>无法进入游戏，或想恢复原字号？</summary>
-    <p>先确认当前配置已启用 HTTPS 解密，路由选了「配置」。若之前装的是旧版 V2，请确认已停用旧模块，再重新应用配置。</p>
-    <p>恢复游戏原始语言与字号时，停用汉化模块，点「使用配置」，重连小火箭并重开游戏。</p>
+    <p>先确认当前配置已启用 HTTPS 解密，路由选了「配置」，其他汉化模块和重写均已停用。</p>
+    <p>要恢复游戏原始语言与字号，停用 C 版，点「使用配置」，重连小火箭并重开游戏。</p>
   </details>
 </section>
-<footer><span id="routing">模块仅解密游戏 CDN。Apple 和 Google 认证请求均不解密、不重写。</span><br>
+<footer><span id="routing">模块仅解密游戏资源 CDN。Apple 和 Google 登录请求均不解密、不重写、不转发。</span><br>
 <a href="https://github.com/ghcruise/LimbusCompany-IOS-Localization">ghcruise</a> · <a href="https://github.com/LocalizeLimbusCompany/LocalizeLimbusCompany">都市零协会</a> · <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a></footer>
 </main>
 <script>
 const field = document.getElementById('module');
 const copy = document.getElementById('copy');
 const feedback = document.getElementById('feedback');
-const install = new URLSearchParams(location.search).get('install');
-const profiles = new Map([
-  ['apple', ['A.2', 'Apple 直连', 'LimbusStory-Direct-Apple.module']],
-  ['native', ['B.1', '纯直连', 'LimbusStory-Direct-Native.module']],
-  ['compat', ['C', 'Google 直连', 'LimbusStory-Direct-Compat.module']]
-]);
-const direct = profiles.has(install);
 const link = document.getElementById('open-shadowrocket');
-if (direct) {
-  const [variant, name, file] = profiles.get(install);
-  field.value = 'https://xujk555444.github.io/limbus-story-112/' + file;
-  document.getElementById('save-module').href = field.value;
-  link.href = 'shadowrocket://install?module=' + encodeURIComponent(field.value);
-  document.title = name + ' · 边狱巴士剧情大字版';
-  document.getElementById('version').textContent = '模块 V2.2' + variant;
-  document.getElementById('intro').textContent = install === 'compat'
-    ? '两个认证域名直连 Google 服务地址。保留证书校验，不解密、不转发登录。'
-    : '登录使用当前 DNS 直连，只替换游戏汉化资源。';
-  document.getElementById('notice').textContent = '先退出游戏，停用旧汉化，只启用本版。';
-  document.getElementById('install-label').textContent = '用小火箭安装 ' + variant + ' 版';
-  document.getElementById('profile').textContent = '边狱巴士 · 剧情大字（' + name + '）';
-  document.getElementById('check-game').textContent = '点 Apple 登录，进大厅后退出再重开，确认仍能登录。游戏语言保持日语即可查看大字剧情。';
-  document.getElementById('routing').textContent = '本模块不解密 Apple 登录请求。剧情字号、译文及资源地址与 V2.1 相同。';
-}
 copy.hidden = false;
 copy.onclick = async () => {
   try {
@@ -158,11 +137,16 @@ copy.onclick = async () => {
 function openShadowrocket() {
   if (link.protocol === 'shadowrocket:') location.href = link.href;
 }
-if (location.hash === '#install' || (!location.hash && (install === '1' || direct))) {
+// Old bookmarks can trigger the same static C button, never choose a module.
+const installQueries = new Set(['?install=compat', '?install=1', '?install=apple', '?install=native']);
+function isInstallBookmark() {
+  return !location.search && location.hash === '#install';
+}
+if (isInstallBookmark() || (!location.hash && installQueries.has(location.search))) {
   openShadowrocket();
 }
 window.addEventListener('hashchange', () => {
-  if (location.hash === '#install') openShadowrocket();
+  if (isInstallBookmark()) openShadowrocket();
 });
 </script>
 </body>

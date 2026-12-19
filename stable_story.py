@@ -12,7 +12,7 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 from zipfile import ZipFile, ZipInfo
 
 from build_story import ARCHIVE, MANIFEST, load_manifest, require, verified_files
-from verify_story import FILES, LAYOUTS, fingerprints, release_files
+from verify_story import LAYOUTS, fingerprints, release_files
 
 TITLE = "Story V2.2 backups (managed draft)"
 TAG = "story-v22-backups"
@@ -33,7 +33,8 @@ open_upload = build_opener(_RejectUploadRedirect).open
 def pack(site: Path, report: dict):
     """Preserve the exact file order of both current and historical releases."""
     paths = release_files(report["files"])
-    require(all(not (site / path).exists() for path in FILES if path not in paths),
+    # Pages uploads the entire directory, not just the paths in the report.
+    require({p.relative_to(site).as_posix() for p in site.rglob("*") if p.is_file()} == set(paths),
             "Unreported release file")
     buf = BytesIO()
     metadata = json.dumps(report, sort_keys=True, ensure_ascii=False).encode()

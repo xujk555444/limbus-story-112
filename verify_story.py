@@ -10,21 +10,24 @@ from zipfile import BadZipFile
 from zlib import error as ZlibError
 
 import build_story as build
-from package_installer import COMPAT_PROFILE, SITE_PROFILES
+from package_installer import MODULE
 
 
-LIMITS = {
-    "index.html": 1 << 20,
-    "LimbusStory-Direct-v2.module": 1 << 20,
-    "LimbusCompanyIOSLocalization-direct.module": 1 << 20,
-    **dict.fromkeys(SITE_PROFILES, 64 << 10),
+# Preserve exact ordering for historical archive verification only.
+V2_MODULES = ("LimbusStory-Direct-v2.module", "LimbusCompanyIOSLocalization-direct.module")
+AB_MODULES = ("LimbusStory-Direct-Apple.module", "LimbusStory-Direct-Native.module")
+RETIRED_MODULES = (*V2_MODULES, *AB_MODULES)
+DOWNLOADS = {
     "download/" + build.MANIFEST: 8 << 20,
     "download/" + build.ARCHIVE: 32 << 20,
 }
-LEGACY_FILES = tuple(name for name in LIMITS if name not in SITE_PROFILES)
-AB_FILES = tuple(name for name in LIMITS if name != COMPAT_PROFILE)
-FILES = tuple(LIMITS)
-LAYOUTS = (FILES, AB_FILES, LEGACY_FILES)
+LIMITS = {"index.html": 1 << 20, **dict.fromkeys(V2_MODULES, 1 << 20),
+          **dict.fromkeys((*AB_MODULES, MODULE), 64 << 10), **DOWNLOADS}
+FILES = ("index.html", MODULE, *DOWNLOADS)
+PREVIOUS_FILES = ("index.html", *RETIRED_MODULES, MODULE, *DOWNLOADS)
+AB_FILES = ("index.html", *RETIRED_MODULES, *DOWNLOADS)
+LEGACY_FILES = ("index.html", *V2_MODULES, *DOWNLOADS)
+LAYOUTS = (FILES, PREVIOUS_FILES, AB_FILES, LEGACY_FILES)
 
 
 def release_files(expected):

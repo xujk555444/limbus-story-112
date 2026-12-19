@@ -13,9 +13,9 @@ from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 import build_story
-from package_installer import ALIAS, MODULE, SITE_PROFILES
+from package_installer import MODULE
 from quality_story import audit
-from verify_story import fingerprints
+from verify_story import RETIRED_MODULES, fingerprints
 
 ROOT = Path(__file__).resolve().parent
 PROJECT = "ghcruise/LimbusCompany-IOS-Localization"
@@ -124,8 +124,7 @@ def write_installer(site, marker, version, template):
     """Use the reviewed modules even when rolling the translation data back."""
     if not MARKER.fullmatch(marker) or len(MARKER.findall(template)) != 1 or template.count(RELEASE_SLOT) != 1:
         raise ValueError("Invalid installer release marker")
-    for name in (MODULE, ALIAS, *SITE_PROFILES):
-        shutil.copyfile(ROOT / name, site / name)
+    shutil.copyfile(ROOT / MODULE, site / MODULE)
     # Stamp the paired release, never a live 'latest' lookup that could outpace deployment.
     page = MARKER.sub(marker, template).replace(
         RELEASE_SLOT, f"<p>本站资源包 <strong>{escape(version)}</strong>（非手机模块版本）</p>")
@@ -134,6 +133,9 @@ def write_installer(site, marker, version, template):
 
 def restore_installer(site, report):
     """Keep the archived translation pair, but never republish historical auth routing."""
+    for name in RETIRED_MODULES:
+        if name in report["files"]:
+            (site / name).unlink()
     marker = f'<meta name="story-source" content="{report["source"]}">'
     write_installer(site, marker, report["version"], (ROOT / "index.html").read_text(encoding="utf-8"))
     files = fingerprints(site)
