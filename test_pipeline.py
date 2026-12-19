@@ -181,16 +181,130 @@ class Lifecycle(unittest.TestCase):
         self.deploy("push")
         self.release(2)
         self.assertTrue(self.run_mode("schedule"))
-        self.verify.side_effect = RuntimeError("stale")
+        self.verify.side_effect = RuntimeError("network")
         with self.assertRaises(RuntimeError):
             p.finish(self.v)
         self.assertEqual(self.state["stable"][0]["version"], "v1")
+        with self.assertRaises(RuntimeError):
+            self.run_mode("schedule")
+        self.assertFalse(self.site.exists())
+        self.assertNotIn("recover", self.state["pending"])
+        self.verify.side_effect = p.LiveMismatch("stale")
         self.assertTrue(self.run_mode("schedule"))
         self.assertEqual(self.state["pending"]["version"], "v2")
         self.verify.side_effect = None
         self.assertFalse(self.run_mode("schedule"))
         self.assertIsNone(self.state["pending"])
         self.assertEqual(self.state["stable"][0]["version"], "v2")
+
+    def failed_upgrade(self):
+        original = self.deploy("push")
+        self.release(2)
+        self.assertTrue(self.run_mode("schedule"))
+        self.verify.side_effect = p.LiveMismatch("wrong ZIP after all attempts")
+        with self.assertRaises(p.LiveMismatch):
+            p.finish(self.v)
+        self.v = stable.Vault.open()
+        self.assertEqual(self.state["pending"]["recover"], self.state["stable"][0]["key"])
+        self.assertEqual(self.state["stable"][0]["version"], "v1")
+        self.latest.reset_mock()
+        return original
+
+    def test_persistent_mismatch_restores_only_active_then_locks_after_readback(self):
+        original = self.failed_upgrade()
+        bad = self.state["pending"]["key"]
+        with self.assertRaises(p.LiveMismatch):
+            self.run_mode("check")
+        self.assertFalse(self.site.exists())
+        self.assertEqual(self.state["pending"]["key"], bad)
+        self.assertTrue(self.run_mode("schedule"))
+        self.assert_current_site(original)
+        self.assertTrue(self.state["pending"]["hold"])
+        self.assertFalse(self.state["held"])
+        self.assertIn(bad, self.blobs)
+        with self.assertRaises(p.LiveMismatch):
+            p.finish(self.v)
+        self.assertNotIn("recover", self.state["pending"])
+        self.assertFalse(self.state["held"])
+        self.verify.side_effect = None
+        self.assertFalse(self.run_mode("schedule"))
+        self.assertTrue(self.state["held"])
+        self.assertIsNone(self.state["pending"])
+        self.assertEqual([s["version"] for s in self.state["stable"]], ["v1"])
+        self.assertNotIn(bad, self.blobs)
+        self.assertFalse(self.run_mode("push"))
+        self.latest.assert_not_called()
+        self.deploy("sync")
+        self.assertFalse(self.state["held"])
+        self.assertEqual(self.state["stable"][0]["version"], "v2")
+
+    def test_network_uncertainty_defers_recovery_and_late_success_clears_it(self):
+        self.failed_upgrade()
+        pending = self.state["pending"].copy()
+        self.verify.side_effect = RuntimeError("timeout")
+        with self.assertRaisesRegex(RuntimeError, "timeout"):
+            self.run_mode("push")
+        self.assertFalse(self.site.exists())
+        self.assertEqual(self.state["pending"], pending)
+        self.verify.side_effect = None
+        self.assertFalse(self.run_mode("schedule"))
+        self.assertFalse(self.site.exists())
+        self.assertFalse(self.state["held"])
+        self.assertNotIn("recover", self.state["stable"][0])
+        self.assertEqual(self.state["stable"][0]["version"], "v2")
+        self.latest.assert_not_called()
+
+    def test_automatic_recovery_refreshes_legacy_installer_even_after_a_new_push(self):
+        original = self.deploy("push")
+        legacy = self.archived_installer(self.state["stable"][0], PREVIOUS_FILES)
+        self.v.save(stable=[legacy])
+        self.release(2)
+        self.assertTrue(self.run_mode("schedule"))
+        self.verify.side_effect = p.LiveMismatch("wrong ZIP")
+        with self.assertRaises(p.LiveMismatch):
+            p.finish(self.v)
+        self.assertEqual(self.state["pending"]["recover"], legacy["key"])
+        # The installer also changed between the failed deployment and the next push.
+        obsolete = self.archived_installer(self.state["pending"], AB_FILES)
+        self.v.save(pending=obsolete)
+        self.assertTrue(self.run_mode("push"))
+        self.assert_current_site(original)
+        self.assertTrue(self.state["pending"]["hold"])
+        self.assertIn(legacy["key"], self.blobs)
+        self.verify.side_effect = None
+        p.finish(self.v)
+        self.assertTrue(self.state["held"])
+        self.assertEqual(self.state["stable"][0]["version"], "v1")
+
+    def test_no_automatic_substitution_for_missing_or_reordered_recovery_target(self):
+        self.failed_upgrade()
+        pending = self.state["pending"].copy()
+        active = self.state["stable"][0]
+        self.v.save(stable=[{**active, "key": "wrong"}, active])
+        with self.assertRaisesRegex(ValueError, "baseline changed"):
+            self.run_mode("schedule")
+        self.assertFalse(self.site.exists())
+        self.v.save(stable=[active])
+        self.blobs[active["key"]] = b"bad backup"
+        with self.assertRaisesRegex(ValueError, "digest"):
+            self.run_mode("push")
+        self.assertFalse(self.site.exists())
+        self.assertEqual(self.state["pending"], pending)
+        self.latest.assert_not_called()
+
+    def test_first_release_or_same_source_does_not_trigger_rollback(self):
+        self.assertTrue(self.run_mode("schedule"))
+        self.verify.side_effect = p.LiveMismatch("stale")
+        with self.assertRaises(p.LiveMismatch):
+            p.finish(self.v)
+        self.assertNotIn("recover", self.state["pending"])
+        self.verify.side_effect = None
+        p.finish(self.v)
+        self.assertTrue(self.run_mode("sync"))
+        self.verify.side_effect = p.LiveMismatch("stale")
+        with self.assertRaises(p.LiveMismatch):
+            p.finish(self.v)
+        self.assertNotIn("recover", self.state["pending"])
 
     def test_expired_receipt_does_not_block_new_release(self):
         self.deploy("push")
@@ -248,7 +362,7 @@ class Lifecycle(unittest.TestCase):
         self.deploy()
         self.assertTrue(self.run_mode("restore-2"))
         pending = self.state["pending"].copy()
-        self.verify.side_effect = RuntimeError("stale")
+        self.verify.side_effect = p.LiveMismatch("stale")
         with self.assertRaises(RuntimeError):
             p.finish(self.v)
         self.release(3)
@@ -325,7 +439,11 @@ class Lifecycle(unittest.TestCase):
         self.assertFalse(self.run_mode("push"))
         self.assertEqual(self.verify.call_args.args[1], expected)
         self.assertIsNone(self.state["pending"])
-        self.verify.side_effect = RuntimeError("stale")
+        self.verify.side_effect = RuntimeError("network")
+        with self.assertRaisesRegex(RuntimeError, "network"):
+            self.run_mode("push")
+        self.assertIsNone(self.state["pending"])
+        self.verify.side_effect = p.LiveMismatch("stale")
         self.assertTrue(self.run_mode("push"))
         self.assertEqual(self.state["pending"]["key"], self.state["stable"][0]["key"])
 

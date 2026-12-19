@@ -173,7 +173,7 @@ class Vault:
     def promote(self, date):
         pending = self.state["pending"]
         self.check(pending["key"])
-        record = {k: v for k, v in pending.items() if k != "hold"}
+        record = {k: v for k, v in pending.items() if k not in ("hold", "recover")}
         # Restoring and resuming can change the report's comparison baseline
         # without changing the release. Keep one slot per upstream fingerprint.
         # A temporarily incomplete asset listing must not orphan a backup when space remains.

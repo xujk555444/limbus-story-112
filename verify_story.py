@@ -1,10 +1,11 @@
 """Read every published file back from its normal Pages URL."""
 import hashlib
-from http.client import HTTPException
+from http.client import HTTPException, IncompleteRead
 from pathlib import Path
 import re
 import tempfile
 import time
+from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 from zipfile import BadZipFile
 from zlib import error as ZlibError
@@ -28,6 +29,14 @@ PREVIOUS_FILES = ("index.html", *RETIRED_MODULES, MODULE, *DOWNLOADS)
 AB_FILES = ("index.html", *RETIRED_MODULES, *DOWNLOADS)
 LEGACY_FILES = ("index.html", *V2_MODULES, *DOWNLOADS)
 LAYOUTS = (FILES, PREVIOUS_FILES, AB_FILES, LEGACY_FILES)
+
+
+class LiveMismatch(RuntimeError):
+    """Every attempt received a different file than expected or an explicit 404."""
+
+
+class _WrongFile(ValueError):
+    """A completed transfer whose size or digest does not match the candidate."""
 
 
 def release_files(expected):
@@ -63,17 +72,21 @@ def _readback(site_url, expected):
                               headers={"User-Agent": "limbus-story-112", "Accept-Encoding": "identity"})
             data = bytearray()
             with urlopen(request, timeout=15) as response:
+                if getattr(response, "status", 200) != 200:
+                    raise HTTPException(f"{name} 未返回完整文件")
                 while len(data) <= size:
                     if time.monotonic() >= deadline:
                         raise TimeoutError(f"{name} 回读超时")
                     chunk = response.read1(min(65536, size + 1 - len(data)))
                     if not chunk:
+                        if getattr(response, "length", 0):
+                            raise IncompleteRead(b"", response.length)
                         break
                     data.extend(chunk)
             if len(data) != size:
-                raise ValueError(f"{name} 大小不符，预期 {size}，实际读取 {len(data)}")
+                raise _WrongFile(f"{name} 大小不符，预期 {size}，实际读取 {len(data)}")
             if hashlib.sha256(data).hexdigest() != entry["sha256"]:
-                raise ValueError(f"{name} SHA-256 不符")
+                raise _WrongFile(f"{name} SHA-256 不符")
             if name.startswith("download/"):
                 (Path(temp) / Path(name).name).write_bytes(data)
         manifest = build.load_manifest(Path(temp) / build.MANIFEST)
@@ -90,6 +103,7 @@ def verify(site_url: str, expected: dict, delays=(30, 90, 180)) -> int:
                 or not isinstance(entry.get("sha256"), str)
                 or not re.fullmatch(r"[0-9a-f]{64}", entry["sha256"])):
             raise ValueError(f"{name} 校验信息无效")
+    mismatches_only = True
     for attempt, delay in enumerate((0, *delays), 1):
         if delay:
             print(f"等待 {delay} 秒后重新回读全部线上文件。", flush=True)
@@ -98,6 +112,12 @@ def verify(site_url: str, expected: dict, delays=(30, 90, 180)) -> int:
             _readback(site_url, expected)
             return attempt
         except (OSError, HTTPException, ValueError, BadZipFile, ZlibError, KeyError, TypeError) as exc:
+            if isinstance(exc, HTTPError):
+                mismatches_only &= exc.code == 404
+                exc.close()
+            elif not isinstance(exc, _WrongFile):
+                mismatches_only = False
             print(f"第 {attempt} 次线上校验失败，{exc}", flush=True)
             if attempt > len(delays):
-                raise RuntimeError(f"线上校验连续 {attempt} 次未通过，{exc}") from exc
+                failure = LiveMismatch if mismatches_only else RuntimeError
+                raise failure(f"线上校验连续 {attempt} 次未通过，{exc}") from exc

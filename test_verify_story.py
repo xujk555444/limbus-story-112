@@ -6,10 +6,11 @@ from pathlib import Path
 import tempfile
 import unittest
 from unittest.mock import patch
+from urllib.error import HTTPError
 from zipfile import ZipFile
 
 import build_story as build
-from verify_story import (AB_FILES, FILES, LEGACY_FILES, LIMITS, PREVIOUS_FILES,
+from verify_story import (AB_FILES, FILES, LEGACY_FILES, LIMITS, LiveMismatch, PREVIOUS_FILES,
                           RETIRED_MODULES, fingerprints, verify)
 
 
@@ -77,7 +78,7 @@ class VerifyTests(unittest.TestCase):
 
     def test_stale_c_module_fails_even_with_matching_size(self):
         (self.site / "LimbusStory-Direct-Compat.module").write_bytes(b"bad")
-        with self.assertRaisesRegex(RuntimeError, "SHA-256"):
+        with self.assertRaisesRegex(LiveMismatch, "SHA-256"):
             verify(self.url, self.expected, delays=())
 
     def test_cache_mismatch_then_connection_loss_then_success(self):
@@ -98,9 +99,34 @@ class VerifyTests(unittest.TestCase):
 
     def test_truncated_download_stops_after_four_attempts(self):
         (self.site / "download" / build.ARCHIVE).write_bytes(b"PK")
-        with self.assertRaisesRegex(RuntimeError, "连续 4 次.*大小不符"):
+        with self.assertRaisesRegex(LiveMismatch, "连续 4 次.*大小不符"):
             verify(self.url, self.expected)
         self.assertEqual([call.args[0] for call in self.sleep.call_args_list], [30, 90, 180])
+
+    def test_missing_file_is_different_from_an_inconclusive_read(self):
+        def http_error(code):
+            return HTTPError(self.url, code, "error", {}, None)
+
+        self.open.side_effect = [http_error(404) for _ in range(4)]
+        with self.assertRaises(LiveMismatch):
+            verify(self.url, self.expected)
+        for error in (TimeoutError(), IncompleteRead(b"x"), http_error(403), http_error(429),
+                      http_error(503), ValueError("bad response")):
+            with self.subTest(error=error):
+                self.open.side_effect = [http_error(404), error, BytesIO(b"bad"), http_error(404)]
+                with self.assertRaises(RuntimeError) as result:
+                    verify(self.url, self.expected)
+                self.assertNotIsInstance(result.exception, LiveMismatch)
+
+    def test_incomplete_transfer_is_not_evidence_of_a_bad_deployment(self):
+        for field, value in (("length", 2), ("status", 206)):
+            with self.subTest(field=field):
+                stream = BytesIO(b"a")
+                setattr(stream, field, value)
+                self.open.side_effect = [stream]
+                with self.assertRaises(RuntimeError) as result:
+                    verify(self.url, self.expected, delays=())
+                self.assertNotIsInstance(result.exception, LiveMismatch)
 
     def test_matching_download_hashes_but_wrong_pair(self):
         path = self.site / "download" / build.MANIFEST

@@ -1,4 +1,5 @@
 """V2.2 workflow entry point. Only an acknowledged Pages readback can promote a backup."""
+from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 import hashlib
 from http.client import HTTPException
@@ -13,7 +14,7 @@ from build_story import require
 from quality_story import review_reasons, summary
 from stable_story import Vault, pack
 from sync_story import LATEST, SITE, latest, stage, fetch, restore_installer
-from verify_story import FILES, verify
+from verify_story import FILES, LiveMismatch, verify
 
 
 def today():
@@ -56,16 +57,19 @@ def read_report(vault, item):
         return vault.read(item, Path(tmp))
 
 
-def refresh_backup(vault, item, site=None):
-    """Keep archived modules out of the Pages tree, even during a failed restore."""
-    with tempfile.TemporaryDirectory(dir=site.parent if site else None) as tmp:
+@contextmanager
+def refreshed_backup(vault, item, parent=None):
+    """Keep archived modules and rejected candidates out of the Pages tree."""
+    with tempfile.TemporaryDirectory(dir=parent) as tmp:
         staging = Path(tmp) / "site"
         archived = vault.read(item, staging)
         current = restore_installer(staging, archived)
-        if site is not None:
-            require(not site.exists(), "Release directory already exists")
-            staging.rename(site)
-        return archived, current
+        yield archived, current, staging
+
+
+def stage_backup(staging, site):
+    require(not site.exists(), "Release directory already exists")
+    staging.rename(site)
 
 
 def promote(vault, attempts):
@@ -77,10 +81,21 @@ def promote(vault, attempts):
 def finish(vault):
     pending = vault.state["pending"]
     require(pending, "No pending deployment")
-    report, refreshed = refresh_backup(vault, pending)
-    require(report["files"] == refreshed["files"], "Pending installer is obsolete")
+    with refreshed_backup(vault, pending) as (report, refreshed, _):
+        require(report["files"] == refreshed["files"], "Pending installer is obsolete")
     show(report)
-    promote(vault, verify(SITE, report["files"]))
+    try:
+        attempts = verify(SITE, report["files"])
+    except LiveMismatch:
+        stable = vault.state["stable"]
+        if (stable and not pending["hold"] and not pending.get("recover")
+                and pending["source"] != stable[0]["source"]):
+            # Pin the exact pre-deployment backup. Never infer a replacement from a later slot.
+            vault.save(pending={**pending, "recover": stable[0]["key"]})
+            note("**新资源发布后持续错版或缺失。** 下一轮自动任务先复核候选，"
+                 "仍错版时仅恢复本次发布前的稳定资源。")
+        raise
+    promote(vault, attempts)
 
 
 def queue(vault, site, report, *, hold=False):
@@ -112,6 +127,62 @@ def check_quality(report, prior, reviewed_source):
     raise ValueError("需要复核资源质量，" + "，".join(reasons))
 
 
+def restore(vault, site, slot):
+    stable = vault.state["stable"]
+    require(1 <= slot <= len(stable), "Selected backup slot is empty")
+    record = stable[slot - 1]
+    with refreshed_backup(vault, record, site.parent) as (report, refreshed, staging):
+        stage_backup(staging, site)
+    if refreshed["files"] != report["files"]:
+        note(f"恢复第 {slot} 份已验证资源，继续使用当前安装页与模块。线上核验成功后锁定。")
+        return queue(vault, site, refreshed, hold=True)
+    show(report)
+    vault.save(pending={**record, "hold": True})
+    note(f"准备恢复第 {slot} 份已验证备份，成功后锁定版本。")
+    return True
+
+
+def recheck_pending(vault, site, mode):
+    pending = vault.state["pending"]
+    recover = pending.get("recover") if not pending["hold"] else None
+    note("上一次发布尚未确认，优先复核同一候选包。")
+    with refreshed_backup(vault, pending, site.parent) as (report, refreshed, staging):
+        obsolete = refreshed["files"] != report["files"]
+        require(not obsolete or mode != "check", "Pending installer is obsolete. Resume on the next schedule.")
+
+        def replace_installer():
+            note("沿用待确认的资源，更新已过期的安装页与模块。")
+            stage_backup(staging, site)
+            return queue(vault, site, refreshed, hold=pending["hold"])
+
+        if obsolete and not recover:
+            return replace_installer()
+        show(report)
+        try:
+            attempts = verify(SITE, report["files"], delays=(30, 90, 180) if mode == "check" else ())
+        except LiveMismatch:
+            if mode == "check":
+                raise
+            if recover:
+                stable = vault.state["stable"]
+                require(stable and stable[0]["key"] == recover
+                        and stable[0]["source"] != pending["source"], "Recovery baseline changed")
+                note(f"::warning::复核仍错版，自动恢复发布前的 {stable[0]['version']}。"
+                     "仅在完整回读通过后锁定，请核对故障原因再使用 sync。")
+                return restore(vault, site, 1)
+            stage_backup(staging, site)
+            note("::warning::上次发布仍未通过，重新部署已核验的同一候选包。")
+            return True
+        except RuntimeError:
+            note("无法确认线上文件状态，保留待确认候选，暂不部署或回退。")
+            raise
+        if obsolete:
+            # A late receipt can clear a mismatch, never approve an outdated installer.
+            return replace_installer()
+        promote(vault, attempts)
+        return False
+
+
 def prepare(vault, site, mode, reviewed_source=""):
     require(not reviewed_source or mode == "sync", "只有手动 sync 可指定已复核来源")
     stable = vault.state["stable"]
@@ -119,36 +190,11 @@ def prepare(vault, site, mode, reviewed_source=""):
     pending = vault.state["pending"]
     if mode.startswith("restore-"):
         require(mode in ("restore-1", "restore-2", "restore-3"), "Invalid restore slot")
-        slot = int(mode[-1])
-        require(slot <= len(stable), "Selected backup slot is empty")
-        record = stable[slot - 1]
-        report, refreshed = refresh_backup(vault, record, site)
-        if refreshed["files"] != report["files"]:
-            note(f"恢复第 {slot} 份已验证资源，继续使用当前安装页与模块。线上核验成功后锁定。")
-            return queue(vault, site, refreshed, hold=True)
-        show(report)
-        vault.save(pending={**record, "hold": True})
-        note(f"准备恢复第 {slot} 份已验证备份，成功后锁定版本。")
-        return True
+        return restore(vault, site, int(mode[-1]))
 
     require(mode in ("schedule", "push", "sync", "check"), "Invalid workflow mode")
-    if pending and (mode in ("schedule", "check") or (mode == "push" and pending["hold"])):
-        note("上一次发布尚未确认，优先复核同一候选包。")
-        report, refreshed = refresh_backup(vault, pending, site)
-        if refreshed["files"] != report["files"]:
-            require(mode != "check", "Pending installer is obsolete. Resume on the next schedule.")
-            note("沿用待确认的资源，更新已过期的安装页与模块。")
-            return queue(vault, site, refreshed, hold=pending["hold"])
-        show(report)
-        try:
-            attempts = verify(SITE, report["files"], delays=(30, 90, 180) if mode == "check" else ())
-        except RuntimeError:
-            if mode == "check":
-                raise
-            note("::warning::上次发布仍未通过，重新部署已核验的同一候选包。")
-            return True
-        promote(vault, attempts)
-        return False
+    if pending and mode != "sync":
+        return recheck_pending(vault, site, mode)
 
     held = bool(vault.state.get("held")) and mode != "sync"
     release = None
@@ -203,10 +249,10 @@ def prepare(vault, site, mode, reviewed_source=""):
     if prior and prior["files"] == report["files"]:
         # A manual redeploy of identical resources should not rotate out a real backup.
         show(report, new_build=True)
-        if mode == "push" and not pending:
+        if mode == "push":
             try:
                 verify(SITE, report["files"], delays=())
-            except RuntimeError:
+            except LiveMismatch:
                 note("::warning::同版线上文件未通过回读，重新部署已验证的备份。")
             else:
                 if vault.state["checked"] != today():
