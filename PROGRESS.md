@@ -2,6 +2,12 @@
 
 **只发布 [C 版 Google 直连](https://xujk555444.github.io/limbus-story-112/?install=compat)。** 已经可以登录就保留当前配置。首次使用见[安装说明](installer/安装说明.txt)，维护与回退见[工程规则](AGENTS.md)。以下时间均为北京时间。
 
+## V2.2C 稳定版
+
+2026 年 12 月 19 日定版。Git 标签 `module-v2.2c-stable` 和原机验收标签 `module-v2.2c-verified` 指向同一个发布提交 [`a77d4a4`](https://github.com/xujk555444/limbus-story-112/commit/a77d4a4e76692bae61cbcf27fe48164287b0552e)。[C 模块](LimbusStory-Direct-Compat.module)的 SHA-256 为 `bc42b58a09d40d63a99068d699d5b09fd67fbd2376b7656b5b0ac52b57dd326a`。本地安装包、整站归档与该提交中的模块逐字节一致。
+
+稳定标签用于找回手机模块。后台继续在 `main` 维护，资源跟随通过检查的 iOS 正式包更新。日常保留手机配置，主地址、安装入口和二维码不变。通用备用仍单独验收。
+
 ## 2026-12-19 · 单一通用备用与故障演练
 
 **日常只启用 C 版。** 两份模块可同时保留。Wi-Fi 和手机流量都开「剧情大字（Google 直连）」，关「剧情大字（通用备用）」。两者为同一组域名指定不同地址，每次只开一份。巡检只报告线路状态，不会切换手机配置。主地址、安装页、标准安装 ZIP 和两张通用二维码均保持不变。
