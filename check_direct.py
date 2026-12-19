@@ -1,18 +1,26 @@
 """Check the released C profile using only Google's public, unauthenticated data."""
+import argparse
 from contextlib import closing
 from hashlib import sha256
 import http.client
 from ipaddress import IPv4Address, IPv4Network
 import json
+import os
 from pathlib import Path
 import re
 import socket
 import ssl
+import time
 
 from check_module import rules
 from package_installer import MODULE
 
 HOSTS = ("www.googleapis.com", "securetoken.googleapis.com")
+DELAYS = (0, 30, 90)
+# Reviewed Google APIs frontend. Probe only, never use for installation or failover.
+STANDBY = IPv4Address("64.233.167.95")
+OAUTH = "/oauth2/v3/certs"
+FIREBASE = "/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com"
 # DER fingerprints for GTS Root R1–R4 from https://pki.goog/repository/
 GTS = {
     "349dfa4058c5e263123b398ae795573c4e1313c83fe68f93556cd5e8031b3c7d",
@@ -34,6 +42,10 @@ def route(raw):
 
 def service_address(address, google, cloud):
     def networks(data):
+        if not isinstance(data["prefixes"], list) or any(
+                not isinstance(row, dict) or not ({"ipv4Prefix", "ipv6Prefix"} & row.keys())
+                for row in data["prefixes"]):
+            raise ValueError("Google 地址清单格式异常")
         result = [IPv4Network(row["ipv4Prefix"]) for row in data["prefixes"] if "ipv4Prefix" in row]
         if not result:
             raise ValueError("Google 地址清单为空")
@@ -45,19 +57,31 @@ def service_address(address, google, cloud):
 
 def address_list(ctx, name):
     # No redirects, proxy settings, system roots or user credentials.
-    for attempt in range(2):
+    with closing(http.client.HTTPSConnection("www.gstatic.com", timeout=12, context=ctx)) as conn:
+        conn.request("GET", f"/ipranges/{name}.json", headers={"Accept": "application/json"})
+        with conn.getresponse() as response:
+            if response.status == 429 or response.status >= 500:
+                raise OSError("Google 地址清单暂时不可用")
+            if response.status != 200:
+                raise ValueError(f"Google 地址清单响应异常，HTTP {response.status}")
+            data = response.read(2**20 + 1)
+            if not 0 < len(data) <= 2**20:
+                raise ValueError("Google 地址清单大小异常")
+            return json.loads(data)
+
+
+def read_ranges(ctx, delays):
+    # A failed range download is not a failed probe of either address.
+    for attempt, delay in enumerate(delays, 1):
+        if delay:
+            time.sleep(delay)
         try:
-            with closing(http.client.HTTPSConnection("www.gstatic.com", timeout=12, context=ctx)) as conn:
-                conn.request("GET", f"/ipranges/{name}.json", headers={"Accept": "application/json"})
-                with conn.getresponse() as response:
-                    if response.status != 200:
-                        raise ValueError(f"Google 地址清单响应异常，HTTP {response.status}")
-                    data = response.read(2**20 + 1)
-                    if not 0 < len(data) <= 2**20:
-                        raise ValueError("Google 地址清单大小异常")
-                    return json.loads(data)
+            return [address_list(ctx, name) for name in ("goog", "cloud")]
+        except ssl.SSLCertVerificationError:
+            raise
         except (OSError, http.client.HTTPException) as exc:
-            if attempt or isinstance(exc, ssl.SSLCertVerificationError):
+            print(f"清单第 {attempt} 轮网络异常，{type(exc).__name__}", flush=True)
+            if attempt == len(delays):
                 raise
 
 
@@ -73,32 +97,122 @@ def google_context():
     return ctx
 
 
+def verify_public_keys(tls, path):
+    # Only public metadata, no tokens, cookies or redirects.
+    tls.sendall(f"GET {path} HTTP/1.1\r\nHost: www.googleapis.com\r\n"
+                "Connection: close\r\nAccept: application/json\r\n\r\n".encode("ascii"))
+    with http.client.HTTPResponse(tls) as response:
+        response.begin()
+        if response.status == 429 or response.status >= 500:
+            raise OSError("公开密钥服务暂时不可用")
+        if response.status != 200:
+            raise ValueError("公开密钥服务没有返回 200")
+        data = response.read(65537)
+        if len(data) > 65536:
+            raise ValueError("公开密钥响应过大")
+        document = json.loads(data)
+    if path == OAUTH:
+        valid = any(k.get("kid") and k.get("kty") == "RSA" and k.get("n") and k.get("e")
+                    for k in document["keys"])
+    else:
+        valid = any(kid and cert.startswith("-----BEGIN CERTIFICATE-----")
+                    and cert.strip().endswith("-----END CERTIFICATE-----")
+                    for kid, cert in document.items())
+    if not valid:
+        raise ValueError("公开密钥接口响应异常")
+
+
+def probe(address, ctx):
+    for host, path in ((HOSTS[0], OAUTH), (HOSTS[0], FIREBASE), (HOSTS[1], None)):
+        with socket.create_connection((str(address), 443), timeout=10) as sock, \
+                ctx.wrap_socket(sock, server_hostname=host) as tls:
+            if path:
+                verify_public_keys(tls, path)
+            print(f"{address} {host} {path or 'TLS'} 通过。", flush=True)
+
+
 def main():
     address = route(Path(__file__).with_name(MODULE).read_bytes())
     ctx = google_context()
-    ranges = [address_list(ctx, name) for name in ("goog", "cloud")]
+    ranges = read_ranges(ctx, (0, 0))
     if not service_address(address, *ranges):
         raise ValueError("地址不在 Google 服务范围，停止连接")
     print(f"{address} 属于 Google 服务地址，已排除 Google Cloud 客户网段。")
-    for host in HOSTS:
-        with socket.create_connection((str(address), 443), timeout=10) as sock, \
-                ctx.wrap_socket(sock, server_hostname=host) as tls:
-            print(f"{host} 域名与 Google 证书链验证通过。")
-            if host == "www.googleapis.com":
-                tls.sendall(b"GET /oauth2/v3/certs HTTP/1.1\r\nHost: www.googleapis.com\r\n"
-                            b"Connection: close\r\nAccept: application/json\r\n\r\n")
-                with http.client.HTTPResponse(tls) as response:
-                    response.begin()
-                    if response.status != 200 or not any(
-                            k.get("kid") and k.get("kty") == "RSA"
-                            for k in json.loads(response.read(65536))["keys"]):
-                        raise ValueError("Google 公开密钥接口响应异常")
-                print("公开密钥接口返回有效数据。")
+    probe(address, ctx)
     print("仅代表本机当前网络。没有发送令牌或执行登录。")
 
 
+def note(message, failed=False):
+    print(("::error::" if failed else "") + message, flush=True)
+    if summary := os.environ.get("GITHUB_STEP_SUMMARY"):
+        with open(summary, "a", encoding="utf-8") as f:
+            f.write(message + "\n\n")
+
+
+def monitor():
+    """Read-only daily check. Never fetch candidate addresses or rewrite the module."""
+    note("## C 版直连巡检")
+    note("只验证 Google 地址范围、两个域名的 TLS 和 Google / Firebase 公开密钥。"
+         "不登录，不切换线路。云端结果不能代表手机所在网络。")
+    ctx = google_context()
+    current = route(Path(__file__).with_name(MODULE).read_bytes())
+    if current == STANDBY:
+        note("备用地址与主地址相同，请独立核对。", failed=True)
+        return False
+    pending = {"主地址": current, "备用候选": STANDBY}
+    try:
+        ranges = read_ranges(ctx, DELAYS)
+        allowed = {k: service_address(v, *ranges) for k, v in pending.items()}
+    except ssl.SSLCertVerificationError:
+        note("Google 清单证书校验失败，已停止所有探测。", failed=True)
+        return False
+    except (OSError, http.client.HTTPException):
+        note("连续三轮无法取得 Google 地址清单，未验证线路，请复核数据源。", failed=True)
+        return False
+    except (KeyError, TypeError, ValueError) as exc:
+        note(f"无法核实 Google 清单（{type(exc).__name__}），未连接目标。", failed=True)
+        return False
+
+    failed = False
+    for name, address in list(pending.items()):
+        if not allowed[name]:
+            failed = True
+            note(f"{name} {address} 不在核准的 Google 服务范围，未连接。", failed=True)
+            del pending[name]
+
+    for attempt, delay in enumerate(DELAYS, 1):
+        if not pending:
+            break
+        if delay:
+            time.sleep(delay)
+        for name, address in list(pending.items()):
+            label = f"{name} {address}"
+            try:
+                probe(address, ctx)
+            except ssl.SSLCertVerificationError:
+                failed = True
+                note(f"{label} 证书或域名校验失败，已停止该地址的探测。", failed=True)
+            except (OSError, http.client.HTTPException) as exc:
+                print(f"{label} 第 {attempt} 轮网络异常，{type(exc).__name__}", flush=True)
+                continue
+            except (KeyError, TypeError, ValueError, AttributeError) as exc:
+                failed = True
+                note(f"{label} 公开接口响应校验失败（{type(exc).__name__}）。", failed=True)
+            else:
+                note(f"{label} 第 {attempt} 轮通过。")
+            del pending[name]
+
+    for name, address in pending.items():
+        note(f"{name} {address} 连续三轮网络检查失败，请在本地网络复核。", failed=True)
+    return not (pending or failed)
+
+
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--monitor", action="store_true", help="巡检主地址和备用候选，网络异常时复测")
+    if parser.parse_args().monitor:
+        raise SystemExit(0 if monitor() else 1)
     try:
         main()
-    except (OSError, http.client.HTTPException, ValueError, KeyError, TypeError) as exc:
+    except (OSError, http.client.HTTPException, ValueError, KeyError, TypeError, AttributeError) as exc:
         raise SystemExit(f"本次直连检查未通过。{type(exc).__name__} {exc}") from None

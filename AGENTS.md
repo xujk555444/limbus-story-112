@@ -13,7 +13,8 @@
 - 安装页改动后，按[复验步骤](PROGRESS.md#安装页复验)在本地 HTTP 预览中运行[手机页面检查](qa/installer.js)，覆盖窄屏、横屏、放大文字、复制失败及无脚本回退。记录浏览器内核和未真机验证的环节。不得让公开安装页生成、复制或覆盖后台工作流。
 - C 版已在原机解除 Apple 登录循环，当前唯一发布模块为 `LimbusStory-Direct-Compat.module`。仅可解密游戏资源 CDN，禁止向 Apple、Google、游戏账户域名添加解密、请求重写或第三方转发。旧版和原作者基准仅供差异核对，不能直接恢复到线上。未确认的历史候选重试前也要替换过期模块。真实登录、原账号进度和重启留存分开核对，游客不能代替。不要收集账号、令牌、证书或完整请求。
 - C 只允许为 `www.googleapis.com` 和 `securetoken.googleapis.com` 选择 Google 自有服务地址。保留应用原域名与 TLS 校验。变更或出现异常时按 [Google 官方方法](https://docs.cloud.google.com/vpc/docs/configure-private-google-access) 比对最新 goog.json，排除 cloud.json 地址，使用原域名及 Google 根证书校验公开接口和响应内容。禁止自动从外部列表替换地址。直连策略命中、TLS 握手、公开接口可达和真实登录分开记录。
-- C 版修改时或当前网络异常时，运行 `python -B -X utf8 check_direct.py`。它只核对模块中选定的单个地址，以公开接口和 TLS 握手验证，不访问账号。网络探测和离线提交检查分开。测试用的四份公开根证书在 `qa/gts-public-roots.pem`，仅在检查进程内使用，禁止加入站点、手机安装包或系统信任库。更新时与 [Google Trust Services](https://pki.goog/repository/) 核对 DER 指纹。
+- C 版修改或当前网络异常时，运行 `python -B -X utf8 check_direct.py` 核对当前主地址。加 `--monitor` 可复现[独立巡检](.github/workflows/direct.yml)，同时检查备用候选。只使用公开接口和 TLS，不登录。四份公开根证书在 `qa/gts-public-roots.pem`，仅供检查进程使用，禁止加入站点、安装包或系统信任库。更新时与 [Google Trust Services](https://pki.goog/repository/) 核对 DER 指纹。
+- 直连巡检仅授予仓库读取权限，独立于离线检查与语言包发布。清单不可核实时不接触目标。证书、地址归属或响应校验失败时停止对应探测，短暂网络错误分别复测。备用候选只供探测，不写入手机配置。云端通过后仍需在实际网络核验，切换前单独验证原机登录、游玩与重开留存。
 - 对外仅提供 `?install=compat`。已识别的旧书签只唤起 C，兼容范围见[安装页](index.html)和[回归用例](qa/installer.js)。未知或混搭参数不自动唤起。按钮、无脚本回退、保存、复制地址和二维码只指向已验证的 C 地址。不能从用户参数拼接模块地址。模块和安装页用同一 Pages 域名。历史对照结果按日期单列，不在现行说明中列作安装选项。
 - 本地交付的说明和二维码源文件在 `installer/`。修改后运行 `python -B -X utf8 package_installer.py ..` 同步上级交付目录。核对 ZIP 及本地文件。变更二维码时在原尺寸、50% 和 25% 分别解码核对安装页和小火箭目标，之后再更新测试中的已验证指纹。
 

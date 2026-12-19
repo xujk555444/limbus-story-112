@@ -2,11 +2,22 @@
 
 **只发布 [C 版 Google 直连](https://xujk555444.github.io/limbus-story-112/?install=compat)。** 已经可以登录就保留当前配置。首次使用见[安装说明](installer/安装说明.txt)，维护与回退见[工程规则](AGENTS.md)。以下时间均为北京时间。
 
+## 2026-12-19 · C 版直连巡检
+
+原机已确认登录、游玩正常，保留 `a77d4a4` 的模块。固定地址失效时，重装同版或回退语言包都不会改变线路。
+
+[C direct health](https://github.com/xujk555444/limbus-story-112/actions/workflows/direct.yml) 计划每天 09:47 运行，也支持手动复核和相关文件推送触发。它仅有读取权限，不使用发布凭据、账号和令牌，不部署站点。主地址取自受检模块，备用候选仅在 [check_direct.py](check_direct.py) 中维护。候选来自 Google APIs 域名解析，使用前按[官方地址清单](https://docs.cloud.google.com/vpc/docs/configure-private-google-access)核对，不能直接把解析结果用于手机。
+
+- 清单和目标地址的网络错误分别最多尝试三轮，第二、三轮前分别等待 30 秒和 90 秒。已通过的地址不再复测。清单无法核实时不探测线路，避免把数据源故障误报为线路故障。
+- 两个域名都使用原域名和 Google 根证书验证 TLS。在 `www.googleapis.com` 上同时核对 OAuth 和 [Firebase 公开密钥](https://firebase.google.com/docs/auth/admin/verify-id-tokens)。对 `securetoken.googleapis.com` 仅做 TLS 握手，不发送刷新请求。身份或归属异常时立即停止对应探测。
+- 主地址、候选或数据源任一项最终未通过，独立工作流会失败。先看 Summary 中失败的对象。备用异常不表示当前模块失效。GitHub 是否发站内或邮件提醒取决于[账号设置](https://docs.github.com/en/subscriptions-and-notifications/how-tos/managing-github-actions-notifications)。[定时任务可能延迟或被停用](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule)，请以实际运行记录为准。
+- 本地运行 `python -B -X utf8 check_direct.py --monitor` 可复核同样的检查。云端可达性不能代替中国大陆实际网络和手机验收。巡检绝不自动替换 IP。发生故障时先分清清单、证书、网络与登录问题。
+
 ## 2026-12-19 · 只保留 C 版
 
 | 项目 | 已核实的结果 |
 | --- | --- |
-| 真机 | 原 iPhone 使用 C 后，Apple 授权再点 START 不再循环登录。原等级和角色、完全退出后的登录留存及本轮游戏内排版尚未单独确认。现有证据不能确定故障发生在哪个域名或网络环节。 |
+| 真机 | 原 iPhone 使用 C 后，Apple 授权再点 START 不再循环登录，已确认可以正常游玩。原等级和角色、完全退出后的登录留存及本轮游戏内排版尚未单独确认。现有证据不能确定故障发生在哪个域名或网络环节。 |
 | 发布 | [08:09 部署与回读](https://github.com/xujk555444/limbus-story-112/actions/runs/50415795982)对应 `a77d4a4`。站点只含安装页、`LimbusStory-Direct-Compat.module`、清单和语言包。资源为 `v1.121.1-2026121701`。4 个文件首次回读通过，包内 2,498 份文件与清单逐项匹配。 |
 | 安装 | 原机验证过的 C、清单和语言包与 `162d0aa` 逐字节一致。四个旧模块在 Pages 与 GitHub Raw 主分支的地址均返回 HTTP 404。已知旧书签只唤起 C，手机上先前导入的副本需在小火箭中管理。 |
 | 本地交付 | [安装资料](installer/)含一份说明和两张二维码。安装 ZIP 只含 C 与说明。两张码均在原尺寸、50% 和 25% 下解码核对。 |
