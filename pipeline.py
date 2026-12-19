@@ -10,7 +10,7 @@ import tempfile
 from urllib.error import HTTPError
 
 from build_story import require
-from quality_story import summary
+from quality_story import review_reasons, summary
 from stable_story import Vault, pack
 from sync_story import LATEST, SITE, latest, stage, fetch, restore_installer
 from verify_story import FILES, verify
@@ -97,7 +97,23 @@ def queue(vault, site, report, *, hold=False):
     return True
 
 
-def prepare(vault, site, mode):
+def check_quality(report, prior, reviewed_source):
+    """Never let an upstream warning override integrity checks or approve a different build."""
+    reasons = review_reasons(report["audit"], prior["audit"] if prior else {})
+    if not reasons:
+        return
+    if reviewed_source == report["source"]:
+        note(f"已人工复核本次同步的来源 `{reviewed_source}`，继续校验备份和线上文件。")
+        return
+    show(report, new_build=True)
+    note("**已暂停发布，未上传候选包。** 请核对上游变化。等待上游修复即可自动重查。"
+         "确认变化符合预期后，可手动选 `sync`，在 `reviewed_source` 填入本次来源标识 "
+         f"`{report['source']}`。")
+    raise ValueError("需要复核资源质量，" + "，".join(reasons))
+
+
+def prepare(vault, site, mode, reviewed_source=""):
+    require(not reviewed_source or mode == "sync", "只有手动 sync 可指定已复核来源")
     stable = vault.state["stable"]
     active = stable[0] if stable else None
     pending = vault.state["pending"]
@@ -167,6 +183,9 @@ def prepare(vault, site, mode):
         # fetch() already exhausted the applicable retry budget. Preserve the original failure.
         raise upstream_error
     release = release or latest()
+    if reviewed_source and reviewed_source != release[1]:
+        note(f"**已停止同步。** 最新资源来源为 `{release[1]}`，与复核标识不同，请重新核对。")
+        raise ValueError("资源来源与复核标识不符")
     if active and mode == "schedule" and release[1] == active["source"]:
         index = fetch(SITE + "index.html", 1 << 20)
         require(hashlib.sha256(index).hexdigest() == active["index"], "Unexpected live index")
@@ -180,6 +199,7 @@ def prepare(vault, site, mode):
     else:
         prior = read_report(vault, active) if active else None
     report = stage(site, release, prior["audit"] if prior else None)
+    check_quality(report, prior, reviewed_source)
     if prior and prior["files"] == report["files"]:
         # A manual redeploy of identical resources should not rotate out a real backup.
         show(report, new_build=True)
@@ -209,7 +229,8 @@ def main():
         event = os.environ["GITHUB_EVENT_NAME"]
         mode = (os.environ.get("STORY_MODE") or "sync") if event == "workflow_dispatch" else event
         note(f"本次任务为 {mode}。")
-        changed = prepare(vault, Path("_site"), mode)
+        reviewed = os.environ.get("REVIEWED_SOURCE", "").strip() if event == "workflow_dispatch" else ""
+        changed = prepare(vault, Path("_site"), mode, reviewed)
         with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
             print(f"changed={str(changed).lower()}", file=output)
     except Exception as exc:

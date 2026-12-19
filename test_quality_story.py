@@ -7,7 +7,7 @@ import unittest
 from zipfile import ZipFile
 
 import build_story as build
-from quality_story import audit, summary
+from quality_story import audit, review_reasons, summary
 
 
 STORY = "StoryData/JP_S1.json"
@@ -119,6 +119,22 @@ class QualityTests(unittest.TestCase):
         self.assertTrue(any("RPG 旁白" in msg for msg in result["warnings"]))
         self.assertIn("需留意", summary(result))
 
+    def test_release_review_includes_group_regressions_at_exact_boundaries(self):
+        self.rebuild()
+        base = audit(self.src, self.dst)
+        old = {**base, "eligible": 100, "coverage": 98.15}
+        for count, coverage, pause in ((91, 95.16, False), (90, 98.15, True), (100, 95.15, True)):
+            with self.subTest(count=count, coverage=coverage):
+                now = {**old, "eligible": count, "coverage": coverage}
+                self.assertEqual(bool(review_reasons(now, old)), pause)
+        smaller = {**base["categories"], "narration": {"eligible": 0, "coverage": 0}}
+        reasons = review_reasons({**base, "categories": smaller}, base)
+        self.assertEqual(len(reasons), 1)
+        self.assertIn("RPG 旁白", reasons[0])
+        unknown = {**base, "unknown": [DIALOGUE]}
+        self.assertTrue(review_reasons(unknown, base))
+        self.assertFalse(review_reasons(unknown, unknown))
+
     def test_choice_file_stays_byte_identical_even_with_nested_texts(self):
         self.entries[CHOICE] = data({"text": "选项", "texts": [{"text": "嵌套候选"}]})
         files = self.rebuild()
@@ -139,6 +155,7 @@ class QualityTests(unittest.TestCase):
         self.rebuild()
         result = audit(self.src, self.dst)
         self.assertEqual(result["kana_review"], {STORY: {"hits": 6, "total": 6}})
+        self.assertFalse(review_reasons(result, {}))
         self.assertIn("假名", summary(result))
         self.assertNotIn("テスト", summary(result))
         self.assertEqual(result["categories"]["story"]["enlarged"], 6)

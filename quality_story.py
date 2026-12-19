@@ -134,13 +134,26 @@ def _stats(outcomes):
             "coverage": round(100 * changed / total, 2) if total else 0.0}
 
 
-def _trends(label, now, old, warnings):
+def _trends(label, now, old, reasons):
     if not old.get("eligible"):
         return
     if now["eligible"] * 10 <= old["eligible"] * 9:
-        warnings.append(f'{label}含汉字条目从 {old["eligible"]:,} 条降至 {now["eligible"]:,} 条')
-    if now["eligible"] and old.get("coverage", 0) - now["coverage"] >= 3:
-        warnings.append(f'{label}覆盖率从 {old["coverage"]:.2f}% 降至 {now["coverage"]:.2f}%')
+        reasons.append(f'{label}含汉字条目从 {old["eligible"]:,} 条降至 {now["eligible"]:,} 条')
+    # Compare at the precision of both published percentages, including exactly 3.00 points.
+    if now["eligible"] and round(old.get("coverage", 0) - now["coverage"], 2) >= 3:
+        reasons.append(f'{label}覆盖率从 {old["coverage"]:.2f}% 降至 {now["coverage"]:.2f}%')
+
+
+def review_reasons(report, previous):
+    """Only measurable regressions or newly unrecognized structures pause publication."""
+    reasons = []
+    unfamiliar = sorted(set(report["unknown"]) - set(previous.get("unknown", ())))
+    if unfamiliar:
+        reasons.append(f"新增 {len(unfamiliar)} 个未识别结构，涉及 " + "、".join(unfamiliar[:5]))
+    _trends("总体", report, previous, reasons)
+    for key, label in CATEGORIES.items():
+        _trends(label, report["categories"][key], previous.get("categories", {}).get(key, {}), reasons)
+    return reasons
 
 
 def audit(source: Path, output: Path, previous: dict | None = None) -> dict:
@@ -186,14 +199,12 @@ def audit(source: Path, output: Path, previous: dict | None = None) -> dict:
                   unknown=sorted(unknown), warnings=warnings, kana_review=kana_review,
                   excluded={k: totals[k] for k in SKIPS},
                   categories={k: _stats(v) for k, v in sections.items()})
-    if unknown:
-        warnings.append(f"发现 {len(unknown)} 个可能含未识别剧情结构的文件，请查看报告中的 unknown")
+    warnings.extend(review_reasons(report, baseline))
+    if unknown and set(baseline.get("unknown", ())) & unknown:
+        warnings.append("仍有此前已记录的未识别剧情结构，请查看报告中的 unknown")
     new_kana = kana_review.keys() - (baseline.get("kana_review") or {}).keys()
     if new_kana:
         warnings.append(f"发现 {len(new_kana)} 个新增或首次记录的假名集中剧情文件，请核对上游文本。")
-    _trends("总体", report, baseline, warnings)
-    for key, label in CATEGORIES.items():
-        _trends(label, report["categories"][key], baseline.get("categories", {}).get(key, {}), warnings)
     return report
 
 

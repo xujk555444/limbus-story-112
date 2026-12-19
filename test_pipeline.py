@@ -132,17 +132,19 @@ class Lifecycle(unittest.TestCase):
                             "size": len(request.data), "digest": "sha256:" + key[8:-4]}
         return io.BytesIO(json.dumps(self.assets[key]).encode())
 
-    def release(self, version):
-        write_pack(self.root, {STORY: data({"content": "汉化" + str(version)})}, version=version)
+    def release(self, version, rows=None):
+        if rows is None:
+            rows = [{"content": "汉化" + str(version)}]
+        write_pack(self.root, {STORY: data(*rows)}, version=version)
         self.files = {name: (self.root / name).read_bytes() for name in sync.LIMITS}
         metadata = {k: {"browser_download_url": k, "size": len(v),
                         "digest": "sha256:" + hashlib.sha256(v).hexdigest()} for k, v in self.files.items()}
         self.latest.return_value = metadata, f"{version:024x}", f"v{version}"
 
-    def run_mode(self, mode):
+    def run_mode(self, mode, reviewed_source=""):
         self.seq += 1
         self.site = self.root / str(self.seq)
-        return p.prepare(self.v, self.site, mode)
+        return p.prepare(self.v, self.site, mode, reviewed_source)
 
     def deploy(self, mode="schedule"):
         self.assertTrue(self.run_mode(mode))
@@ -501,6 +503,49 @@ class Lifecycle(unittest.TestCase):
             self.run_mode("schedule")
         self.assertIsNone(self.state["pending"])
         self.assertEqual(len(self.state["stable"]), 1)
+
+    def test_regression_stops_before_upload_and_only_reviewed_sync_can_continue(self):
+        row = {"content": "对白"}
+        self.release(1, [row] * 10)
+        self.deploy("push")
+        saved = self.state.copy()
+        self.release(2, [row] * 9)
+        stamp = self.latest.return_value[1]
+        for mode in ("schedule", "push", "sync"):
+            with self.subTest(mode=mode), self.assertRaisesRegex(ValueError, "含汉字条目"):
+                self.run_mode(mode)
+        with self.assertRaisesRegex(ValueError, "只有手动"):
+            self.run_mode("push", stamp)
+        self.release(3)
+        with self.assertRaisesRegex(ValueError, "标识不符"):
+            self.run_mode("sync", stamp)
+        self.assertEqual(self.state, saved)
+        self.assertEqual(len(self.blobs), 1)
+        self.release(2, [row] * 9)
+        self.assertTrue(self.run_mode("sync", stamp))
+        self.assertEqual(self.state["pending"]["source"], stamp)
+        self.assertEqual(self.state["stable"], saved["stable"])
+        p.finish(self.v)
+        self.assertEqual(self.state["stable"][0]["version"], "v2")
+
+    def test_new_structure_pauses_but_fixed_or_kana_only_release_can_follow(self):
+        self.deploy("push")
+        self.release(2, [{"content": "对白"}, {"unexpected": "未知"}])
+        with self.assertRaisesRegex(ValueError, "未识别结构"):
+            self.run_mode("schedule")
+        self.assertIsNone(self.state["pending"])
+        self.release(3, [{"content": "物語テスト"}] * 6)
+        self.deploy()
+        self.assertEqual(self.state["stable"][0]["version"], "v3")
+
+    def test_review_cannot_bypass_integrity_checks(self):
+        self.deploy("push")
+        self.release(2)
+        self.files["localize_jp.zip"] = b"truncated"
+        with self.assertRaisesRegex(ValueError, "Invalid release asset"):
+            self.run_mode("sync", self.latest.return_value[1])
+        self.assertIsNone(self.state["pending"])
+        self.assertEqual(len(self.blobs), 1)
 
 
 if __name__ == "__main__":
