@@ -103,7 +103,6 @@ class Lifecycle(unittest.TestCase):
         self.enterContext(patch.dict("os.environ", GITHUB_REPOSITORY="local/test", GH_TOKEN="test"))
         self.latest = self.enterContext(patch("pipeline.latest"))
         self.verify = self.enterContext(patch("pipeline.verify", return_value=1))
-        self.index = self.enterContext(patch("pipeline.fetch"))
         self.fetch = self.enterContext(patch("sync_story.fetch", side_effect=lambda url, cap: self.files[url]))
         self.seq = 0
         self.release(1)
@@ -148,22 +147,24 @@ class Lifecycle(unittest.TestCase):
 
     def deploy(self, mode="schedule"):
         self.assertTrue(self.run_mode(mode))
-        self.index.return_value = (self.site / "index.html").read_bytes()
         self.v = stable.Vault.open()
         p.finish(self.v)
         self.assertIsNone(self.state["pending"])
         return fingerprints(self.site)
 
-    def test_update_quick_skip_daily_inspection_and_recheck(self):
-        self.deploy("push")
+    def test_unchanged_schedule_checks_all_files_without_upload_or_repeat_write(self):
+        expected = self.deploy("push")
         page = (self.site / "index.html").read_text(encoding="utf-8")
         self.assertIn("<strong>v1</strong>", page)
         self.assertNotIn(sync.RELEASE_SLOT, page)
         self.fetch.reset_mock()
-        self.assertFalse(self.run_mode("schedule"))
-        self.assertEqual(self.verify.call_count, 1)
+        with patch.object(self.v, "save", wraps=self.v.save) as save:
+            self.assertFalse(self.run_mode("schedule"))
+            save.assert_not_called()
+        self.assertEqual(self.verify.call_count, 2)
+        self.assertEqual(self.verify.call_args.args[1], expected)
         self.fetch.assert_not_called()
-        self.v.save(checked="2020-01-01")
+        self.assertEqual(self.v.state["checked"], p.today())
         self.verify.side_effect = RuntimeError("network")
         with self.assertRaises(RuntimeError):
             self.run_mode("schedule")
@@ -171,7 +172,7 @@ class Lifecycle(unittest.TestCase):
         self.verify.side_effect = None
         self.assertFalse(self.run_mode("schedule"))
         self.assertEqual(self.state["checked"], p.today())
-        self.assertEqual(self.verify.call_count, 3)
+        self.assertEqual(self.verify.call_count, 4)
         self.fetch.assert_not_called()
         self.release(2)
         self.deploy()
@@ -325,6 +326,24 @@ class Lifecycle(unittest.TestCase):
             self.latest.assert_called_once()
             self.assertEqual(self.state["checked"], p.today())
         self.assertFalse(self.run_mode("check"))
+
+    def test_same_day_rate_limit_or_blocked_update_still_checks_live_site(self):
+        expected = self.deploy("push")
+        self.verify.reset_mock()
+        self.latest.reset_mock()
+        self.latest.side_effect = HTTPError(sync.LATEST, 429, "rate limited", {}, None)
+        with self.assertRaises(HTTPError):
+            self.run_mode("schedule")
+        self.latest.assert_called_once()
+        self.verify.assert_called_once_with(p.SITE, expected)
+        self.latest.side_effect = None
+        self.verify.reset_mock()
+        self.release(2, [{"content": "正文"}, {"newText": "新结构"}])
+        with self.assertRaisesRegex(ValueError, "未识别结构"):
+            self.run_mode("schedule")
+        self.verify.assert_called_once_with(p.SITE, expected)
+        self.assertIsNone(self.state["pending"])
+        self.assertEqual(len(self.blobs), 1)
 
     def test_explicit_sync_recovers_missing_active_without_false_promotion(self):
         self.deploy("push")

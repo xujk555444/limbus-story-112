@@ -1,7 +1,6 @@
 """V2.2 workflow entry point. Only an acknowledged Pages readback can promote a backup."""
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
-import hashlib
 from http.client import HTTPException
 import os
 from pathlib import Path
@@ -13,7 +12,7 @@ from urllib.error import HTTPError
 from build_story import require
 from quality_story import review_reasons, summary
 from stable_story import Vault, pack
-from sync_story import LATEST, SITE, latest, stage, fetch, restore_installer
+from sync_story import LATEST, SITE, latest, stage, restore_installer
 from verify_story import FILES, LiveMismatch, verify
 
 
@@ -183,6 +182,25 @@ def recheck_pending(vault, site, mode):
         return False
 
 
+def inspect_stable(vault, active, report=None):
+    """Verify the whole installed release, including on a same-day no-op schedule."""
+    require(active, "No stable backup to verify")
+    try:
+        report = report or read_report(vault, active)
+        show(report)
+        attempts = verify(SITE, report["files"])
+    except Exception:
+        if vault.state["checked"]:
+            vault.save(checked="")
+        raise
+    # Keep the daily receipt without repeatedly writing the same draft on healthy runs.
+    if vault.state["checked"] != today():
+        vault.save(checked=today())
+        vault.prune()
+    note(f"完整巡检通过，回读 {attempts} 次。")
+    describe(vault)
+
+
 def prepare(vault, site, mode, reviewed_source=""):
     require(not reviewed_source or mode == "sync", "只有手动 sync 可指定已复核来源")
     stable = vault.state["stable"]
@@ -196,47 +214,23 @@ def prepare(vault, site, mode, reviewed_source=""):
     if pending and mode != "sync":
         return recheck_pending(vault, site, mode)
 
-    held = bool(vault.state.get("held")) and mode != "sync"
-    release = None
-    upstream_error = None
-    if mode == "schedule" and not held:
-        try:
-            release = latest()
-        except (OSError, HTTPException) as error:
-            if not active or vault.state["checked"] == today():
-                raise
-            upstream_error = error
-            note("::warning::上游连接失败，本次仍将执行独立巡检。")
-    # A new deployment gets its own full check. A stale copy of the old site
-    # must not prevent a new upstream release from repairing it.
-    unchanged = active and release and release[1] == active["source"]
-    if mode == "check" or (active and (held or unchanged or (mode == "schedule" and not release))):
-        require(active, "No stable backup to verify")
-        if mode == "check" or vault.state["checked"] != today():
-            # No successful receipt on error, even if a manual check failed earlier today.
-            vault.save(checked="")
-            report = read_report(vault, active)
-            show(report)
-            attempts = verify(SITE, report["files"])
-            vault.save(checked=today())
-            vault.prune()
-            note(f"完整巡检通过，回读 {attempts} 次。")
-        if mode == "check" or held:
-            describe(vault)
-            return False
+    if mode == "check" or (vault.state.get("held") and mode != "sync"):
+        inspect_stable(vault, active)
+        return False
 
-    if upstream_error is not None:
-        # fetch() already exhausted the applicable retry budget. Preserve the original failure.
-        raise upstream_error
-    release = release or latest()
+    try:
+        release = latest()
+    except (OSError, HTTPException, ValueError, KeyError, TypeError):
+        if active and mode == "schedule":
+            note("::warning::上游查询失败，本次仍将独立巡检稳定版本。")
+            inspect_stable(vault, active)
+        raise
     if reviewed_source and reviewed_source != release[1]:
         note(f"**已停止同步。** 最新资源来源为 `{release[1]}`，与复核标识不同，请重新核对。")
         raise ValueError("资源来源与复核标识不符")
     if active and mode == "schedule" and release[1] == active["source"]:
-        index = fetch(SITE + "index.html", 1 << 20)
-        require(hashlib.sha256(index).hexdigest() == active["index"], "Unexpected live index")
+        inspect_stable(vault, active)
         note(f"上游 {release[2]} 未变化，跳过构建与部署。")
-        describe(vault)
         return False
 
     if active and mode == "sync" and not vault.available(active["key"]):
@@ -244,8 +238,15 @@ def prepare(vault, site, mode, reviewed_source=""):
         prior = None
     else:
         prior = read_report(vault, active) if active else None
-    report = stage(site, release, prior["audit"] if prior else None)
-    check_quality(report, prior, reviewed_source)
+    # A new deployment gets its own check. Don't let stale files prevent a healthy update.
+    try:
+        report = stage(site, release, prior["audit"] if prior else None)
+        check_quality(report, prior, reviewed_source)
+    except Exception:
+        if prior and mode == "schedule":
+            note("新包未能通过发布前检查，继续核验现行稳定版本。")
+            inspect_stable(vault, active, prior)
+        raise
     if prior and prior["files"] == report["files"]:
         # A manual redeploy of identical resources should not rotate out a real backup.
         show(report, new_build=True)
