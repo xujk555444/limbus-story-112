@@ -1,14 +1,21 @@
 name: C direct health
+run-name: ${{ github.event_name == 'workflow_dispatch' && inputs.notification_test && '【演练】C 版失败提醒送达测试' || 'C 版主备线路巡检' }}
 on:
   schedule:
     - cron: '47 1 * * *'  # 09:47 Beijing time
   workflow_dispatch:
+    inputs:
+      notification_test:
+        description: '仅演练失败提醒，会产生一次标明演练的失败记录，不检查线路'
+        type: boolean
+        default: false
   push:
     branches: [main]
     paths:
       - .github/workflows/direct.yml
       - check_direct.py
       - check_module.py
+      - package_installer.py
       - qa/gts-public-roots.pem
       - LimbusStory-Direct-Compat.module
 permissions:
@@ -18,7 +25,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   check:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && (github.event_name != 'workflow_dispatch' || !inputs.notification_test)
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -27,3 +34,16 @@ jobs:
           persist-credentials: false
       - name: Verify Google service addresses and public endpoints
         run: python3 -B -X utf8 -u check_direct.py --monitor
+  notification-test:
+    name: 仅演练通知（预期失败）
+    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.notification_test
+    runs-on: ubuntu-latest
+    permissions: {}
+    timeout-minutes: 2
+    steps:
+      - name: 产生一次失败提醒，不访问线路或发布资源
+        run: |
+          echo '## 失败提醒送达演练' >> "$GITHUB_STEP_SUMMARY"
+          echo "演练编号 $GITHUB_RUN_ID。请在 GitHub 通知或邮箱核对同一运行链接。此记录不表示线路故障。" >> "$GITHUB_STEP_SUMMARY"
+          echo '::error title=通知演练::本次失败用于确认提醒送达，未检测线路或修改配置。'
+          exit 1

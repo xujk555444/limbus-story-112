@@ -66,11 +66,14 @@ class DirectMonitorTests(unittest.TestCase):
         summary = self.summary.read_text(encoding="utf-8")
         self.assertTrue(summary.strip())
         self.assertNotIn(DETAIL, output.getvalue() + summary)
+        return summary
 
     def test_primary_recovers_without_rechecking_healthy_backup(self):
-        self.run_check(True, {PRIMARY: [TimeoutError, ConnectionResetError]})
+        summary = self.run_check(True, {PRIMARY: [TimeoutError, ConnectionResetError]})
         self.assertEqual(self.calls, {PRIMARY: 3, BACKUP: 1})
         self.assertEqual(self.sleep.call_count, 2)
+        self.assertIn("主备公开检查通过", summary)
+        self.assertNotIn("主地址异常", summary)
 
     def test_range_timeouts_do_not_spend_primary_retry_budget(self):
         healthy = self.lists.side_effect
@@ -80,13 +83,23 @@ class DirectMonitorTests(unittest.TestCase):
         self.assertEqual(self.calls, {PRIMARY: 3, BACKUP: 1})
 
     def test_backup_outage_still_alerts(self):
-        self.run_check(False, {BACKUP: [TimeoutError] * 3})
+        summary = self.run_check(False, {BACKUP: [TimeoutError] * 3})
         self.assertEqual(self.calls, {PRIMARY: 1, BACKUP: 3})
+        self.assertIn("仅备用异常", summary)
+        self.assertIn("继续使用", summary)
 
     def test_invalid_certificate_is_terminal_only_for_affected_route(self):
-        self.run_check(False, {PRIMARY: [ssl.SSLCertVerificationError]})
+        summary = self.run_check(False, {PRIMARY: [ssl.SSLCertVerificationError]})
         self.assertEqual(self.calls, {PRIMARY: 1, BACKUP: 1})
         self.sleep.assert_not_called()
+        self.assertIn("主地址异常", summary)
+        self.assertIn("原机双网验收", summary)
+
+    def test_do_not_suggest_switching_when_both_fail(self):
+        summary = self.run_check(False, {PRIMARY: [ValueError], BACKUP: [TimeoutError] * 3})
+        self.assertIn("主备均需复核", summary)
+        self.assertNotIn("仅备用异常", summary)
+        self.assertEqual(self.calls, {PRIMARY: 1, BACKUP: 3})
 
     def test_customer_owned_address_never_contacted(self):
         self.ranges["cloud"] = f"{BACKUP}/32"
@@ -96,7 +109,9 @@ class DirectMonitorTests(unittest.TestCase):
 
     def test_missing_ranges_prevent_all_probes(self):
         self.lists.side_effect = TimeoutError(DETAIL)
-        self.run_check(False)
+        summary = self.run_check(False)
+        self.assertIn("清单未核实", summary)
+        self.assertNotIn("主地址异常", summary)
         self.assertFalse(self.calls)
 
     def test_duplicate_candidate_is_not_redundancy(self):

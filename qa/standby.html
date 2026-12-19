@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>通用备用 · 原机双网验收</title>
+<style>
+:root{color-scheme:dark;--paper:#f7f1e5;--gold:#ffc359;--muted:#c4c2ba;--line:#404240;--green:#85e3bc;--red:#ffa899}
+*{box-sizing:border-box}
+body{margin:0;background:#131516;color:var(--paper);font:16px/1.6 "Microsoft YaHei","PingFang SC",system-ui,sans-serif;overflow-wrap:anywhere}
+main{max-width:1060px;margin:auto;padding:32px}
+header,.row,.tools{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+header,footer{border-bottom:1px solid var(--line);padding-bottom:14px;font-size:.9rem;color:var(--muted)}
+header b,h1 span,.gold,summary{color:var(--gold)}
+h1{font-size:clamp(28px,4vw,42px);line-height:1.25;margin:24px 0 10px;letter-spacing:-.04em}
+h2{font-size:1.2rem;margin:0}
+p,ol{color:var(--muted);margin:8px 0 14px}
+strong{color:var(--paper)}
+code{font: .95em/1.45 Consolas,monospace}
+.layout{display:grid;grid-template-columns:minmax(0,.86fr) minmax(0,1.14fr);gap:32px;align-items:start;margin:24px 0}
+.routes{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:12px 0;border-block:1px solid var(--line);margin-bottom:22px}
+.routes small{display:block;color:var(--muted)}
+.routes code{font-size:clamp(.93rem,1.6vw,1.12rem)}
+ol{padding-left:1.4rem}li{padding-left:4px;margin:0 0 12px}li::marker{color:var(--gold);font-weight:bold}
+summary{cursor:pointer;padding:8px 0}
+aside{background:#1f2122;padding:22px;border-radius:14px;border:1px solid var(--line)}
+progress{width:100%;height:9px;accent-color:var(--gold);margin:12px 0}
+.check{display:grid;grid-template-columns:minmax(0,1fr) 100px 100px;align-items:center;gap:8px;border-bottom:1px solid var(--line);padding:8px 0}
+.pair{grid-template-columns:minmax(0,1fr) 100px}
+.head{text-align:center;color:var(--muted);font-size:.9rem}
+select,button,textarea{font:inherit;color:var(--paper);background:#141617;border:1px solid #575959;border-radius:7px;min-height:44px;padding:6px 10px}
+select{cursor:pointer;width:100%;min-width:0;color:var(--muted)}
+option{color:var(--paper)}select[data-state="yes"],.ok{color:var(--green)}select[data-state="no"],.bad{color:var(--red)}
+button{cursor:pointer;flex:1;padding:9px;font-weight:bold}
+button:first-child{background:var(--gold);color:#211a0c;border-color:var(--gold)}
+button:hover{filter:brightness(1.14)}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.hint,details,footer{font-size:.9rem;color:var(--muted)}
+.hint{margin:8px 0}textarea{width:100%;min-height:9em;margin-top:10px}
+footer{border-bottom:none;border-top:1px solid var(--line);padding-top:14px}
+@media(max-width:850px){.layout{grid-template-columns:1fr;gap:16px}main{max-width:650px;padding:18px}aside{padding:14px}}
+@media(max-width:500px){main{padding:14px}aside{padding:12px}.check{grid-template-columns:minmax(0,1fr) 26% 26%;gap:5px;font-size:.92rem}.pair{grid-template-columns:minmax(0,1fr) 26%}select{padding:4px;font-size:1rem}.tools{display:grid;grid-template-columns:1fr 1fr}}
+@media(max-width:360px){.check{grid-template-columns:1fr 1fr}.check>span:first-child{grid-column:1/-1}.pair{grid-template-columns:1fr}.head{display:none}.check label{display:block}.tiny{display:block!important}}
+.tiny{display:none;color:var(--muted);font-size:.82rem}
+</style>
+<main>
+<header><b>边狱巴士　/　剧情大字版</b><span>本地验收 · 原 iPhone</span></header>
+<h1>一个备用模块，<span>两种网络</span></h1>
+<p>先用 C 版记住原账号的等级和角色，确认退出重开后进度仍在。保留 C 版，测试时每次只启用一个汉化模块。</p>
+<div class="layout">
+<section>
+<div class="routes"><div><small>C 版 · 日常使用</small><code>{{PRIMARY}}</code></div><div><small>通用备用 · 待验证</small><code class="gold">{{STANDBY}}</code></div></div>
+<h2>在手机上试用</h2>
+<ol>
+<li>把同目录下的 <strong><code>{{FILE}}</code></strong> 传到原 iPhone。在「文件」中放进「iCloud 云盘 → Shadowrocket → Modules」。若提示覆盖 C 版，取消操作。</li>
+<li>完全退出游戏。在小火箭「配置 → 模块」里停用 C，只启用<strong>剧情大字（通用备用）</strong>。点当前配置，选「使用配置」，重连。</li>
+<li>先用 Wi-Fi 再用手机流量。每次都核对下方项目。观察到两个 Google 域名的新连接时，确认目标为 <strong>{{STANDBY}}</strong>。只看到 DIRECT 或沿用旧会话时，相关项先留「待测」。</li>
+<li>每种网络都试一次切回。停用备用、启用 C、重新应用配置并重连，重开游戏核对进度。另试一次保持备用不变，关闭 Wi-Fi 后继续游玩。</li>
+</ol>
+<details><summary>核对域名和文件指纹</summary>
+<p>只看连接目标 <code>www.googleapis.com</code> 和 <code>securetoken.googleapis.com</code>，不解密登录。只记录结果，勿提供登录请求、密码或令牌。</p>
+<p>备用模块 SHA-256<br><code>{{FINGERPRINT}}</code></p></details>
+<p class="hint">如遇循环登录、证书异常或账号进度不符，停止测试并切回 C。无需退出账号、绑定游客号或删除存档。</p>
+</section>
+<aside>
+<div class="row"><h2>逐项记录</h2><strong id="count" class="gold"></strong></div>
+<noscript>请在浏览器中启用 JavaScript 后填写表格，或直接反馈两种网络的实测结果。</noscript>
+<progress id="progress" value="0" max="13" aria-label="已通过项目"></progress>
+<div id="checks"></div>
+<p id="verdict" role="status"></p>
+<div class="tools"><button id="copy">复制反馈</button><button id="save">导出记录</button></div>
+<p class="hint" id="action" role="status">本页不联网。可将结果粘贴给 Codex，或导出 JSON 保存到模块旁。关闭前请先保存。</p>
+<textarea id="fallback" aria-label="手动复制反馈" readonly hidden></textarea>
+</aside>
+</div>
+<footer>两种网络须使用同一文件和地址。配置或地址变动后需重新测试。填写结果不会更改手机或发布配置。</footer>
+</main>
+<script id="data" type="application/json">{{EVIDENCE}}</script>
+<script>
+const byId = id => document.getElementById(id)
+const data = JSON.parse(byId('data').textContent)
+const [wifi,cell,cross] = Object.keys(data)
+const checks = Object.keys(data[wifi]).filter(k => data[wifi][k] === null)
+const choices = [['pending','待测',null],['yes','通过',true],['no','失败',false]]
+const fields = []
+function add(parent,tag,value,cls) {
+  const el = document.createElement(tag)
+  if (value) el.textContent = value
+  if (cls) el.className = cls
+  parent.append(el)
+  return el
+}
+const head = add(byId('checks'),'div','','check head')
+for (const text of ['',wifi,cell]) add(head,'span',text)
+function input(row,owner,key,network) {
+  const label = add(row,'label')
+  if(network) add(label,'span',network,'tiny')
+  const select = add(label,'select')
+  select.setAttribute('aria-label',network ? network+' · '+key : key)
+  for(const [code,text] of choices) select.add(new Option(text,code))
+  select.onchange = () => {
+    owner[key] = choices[select.selectedIndex][2]
+    select.dataset.state = select.value
+    byId('fallback').hidden = true
+    byId('action').textContent = '结果尚未保存。请在关闭页面前复制或导出。'
+    update()
+  }
+  fields.push(select)
+}
+for(const key of checks) {
+  const row = add(byId('checks'),'div','','check')
+  add(row,'span',key)
+  for(const net of [wifi,cell]) input(row,data[net],key,net)
+}
+const row = add(byId('checks'),'div','','check pair')
+add(row,'span','保持备用，从 Wi-Fi 转到手机流量后仍可游玩')
+input(row,data,cross)
+function update() {
+  const passed = fields.filter(el=>el.value==='yes').length
+  const failed = fields.some(el=>el.value==='no')
+  byId('count').textContent = passed+' / '+fields.length+' 通过'
+  byId('progress').max = fields.length
+  byId('progress').value = passed
+  const verdict = byId('verdict')
+  verdict.className = failed?'bad':passed===fields.length?'ok':''
+  verdict.textContent = failed?'有项目失败，请切回 C 版。':passed===fields.length?'人工记录已填齐，待复核文件和备用线路。':'尚未完成双网验收，日常继续用 C 版。'
+}
+function feedback() {
+  const desc = value => choices.find(item=>item[2]===value)[1]
+  return ['通用备用 '+data[wifi]['地址']+' · '+data[wifi]['文件SHA256'],
+          ...[wifi,cell].map(net=>net+'　'+checks.map(k=>k+' '+desc(data[net][k])).join('，')),
+          '保持备用换网　'+desc(data[cross])].join('\n')
+}
+byId('copy').onclick = async () => {
+  const result = feedback()
+  try {
+    await navigator.clipboard.writeText(result)
+    byId('action').textContent = '已复制，可粘贴到对话中。'
+  } catch {
+    const fallback=byId('fallback')
+    fallback.value=result
+    fallback.hidden=false
+    fallback.select()
+    byId('action').textContent='请手动复制下方选中的内容。'
+  }
+}
+byId('save').onclick = () => {
+  const a=document.createElement('a')
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}))
+  a.download='{{RECORD}}'
+  document.body.append(a)
+  a.click()
+  a.remove()
+  setTimeout(()=>URL.revokeObjectURL(a.href),10000)
+  byId('action').textContent='请核对下载的 {{RECORD}}。可把文件交给 Codex 复核。'
+}
+update()
+</script>
+</html>

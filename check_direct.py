@@ -17,8 +17,8 @@ from package_installer import MODULE
 
 HOSTS = ("www.googleapis.com", "securetoken.googleapis.com")
 DELAYS = (0, 30, 90)
-# Reviewed Google APIs frontend. Probe only, never use for installation or failover.
-STANDBY = IPv4Address("64.233.167.95")
+# Google APIs frontend reviewed on 2026-12-19. Monitoring never installs or switches.
+STANDBY = IPv4Address("216.239.36.174")
 OAUTH = "/oauth2/v3/certs"
 FIREBASE = "/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com"
 # DER fingerprints for GTS Root R1–R4 from https://pki.goog/repository/
@@ -149,38 +149,30 @@ def note(message, failed=False):
             f.write(message + "\n\n")
 
 
-def monitor():
-    """Read-only daily check. Never fetch candidate addresses or rewrite the module."""
-    note("## C 版直连巡检")
-    note("只验证 Google 地址范围、两个域名的 TLS 和 Google / Firebase 公开密钥。"
-         "不登录，不切换线路。云端结果不能代表手机所在网络。")
-    ctx = google_context()
-    current = route(Path(__file__).with_name(MODULE).read_bytes())
-    if current == STANDBY:
-        note("备用地址与主地址相同，请独立核对。", failed=True)
-        return False
-    pending = {"主地址": current, "备用候选": STANDBY}
+def check_routes(targets, ctx, delays=DELAYS):
+    """Check the given public endpoints. Return failed labels, or None if ranges are unknown."""
     try:
-        ranges = read_ranges(ctx, DELAYS)
-        allowed = {k: service_address(v, *ranges) for k, v in pending.items()}
+        ranges = read_ranges(ctx, delays)
+        allowed = {k: service_address(v, *ranges) for k, v in targets.items()}
     except ssl.SSLCertVerificationError:
         note("Google 清单证书校验失败，已停止所有探测。", failed=True)
-        return False
+        return None
     except (OSError, http.client.HTTPException):
-        note("连续三轮无法取得 Google 地址清单，未验证线路，请复核数据源。", failed=True)
-        return False
-    except (KeyError, TypeError, ValueError) as exc:
+        note(f"连续 {len(delays)} 轮无法取得 Google 地址清单，未验证线路，请复核数据源。", failed=True)
+        return None
+    except (KeyError, TypeError, ValueError, AttributeError) as exc:
         note(f"无法核实 Google 清单（{type(exc).__name__}），未连接目标。", failed=True)
-        return False
+        return None
 
-    failed = False
+    pending = dict(targets)
+    failed = set()
     for name, address in list(pending.items()):
         if not allowed[name]:
-            failed = True
+            failed.add(name)
             note(f"{name} {address} 不在核准的 Google 服务范围，未连接。", failed=True)
             del pending[name]
 
-    for attempt, delay in enumerate(DELAYS, 1):
+    for attempt, delay in enumerate(delays, 1):
         if not pending:
             break
         if delay:
@@ -190,21 +182,49 @@ def monitor():
             try:
                 probe(address, ctx)
             except ssl.SSLCertVerificationError:
-                failed = True
+                failed.add(name)
                 note(f"{label} 证书或域名校验失败，已停止该地址的探测。", failed=True)
             except (OSError, http.client.HTTPException) as exc:
                 print(f"{label} 第 {attempt} 轮网络异常，{type(exc).__name__}", flush=True)
                 continue
             except (KeyError, TypeError, ValueError, AttributeError) as exc:
-                failed = True
+                failed.add(name)
                 note(f"{label} 公开接口响应校验失败（{type(exc).__name__}）。", failed=True)
             else:
                 note(f"{label} 第 {attempt} 轮通过。")
             del pending[name]
 
     for name, address in pending.items():
-        note(f"{name} {address} 连续三轮网络检查失败，请在本地网络复核。", failed=True)
-    return not (pending or failed)
+        note(f"{name} {address} 连续 {len(delays)} 轮网络检查失败，请在本地网络复核。", failed=True)
+    return failed.union(pending)
+
+
+def monitor():
+    """Read-only daily check. Never fetch candidate addresses or rewrite the module."""
+    note("## C 版直连巡检")
+    note("只验证 Google 地址范围、两个域名的 TLS 和 Google / Firebase 公开密钥。"
+         "不登录，不切换线路。云端结果不能代表手机所在网络。")
+    try:
+        ctx = google_context()
+        current = route(Path(__file__).with_name(MODULE).read_bytes())
+    except (OSError, ValueError):
+        note("巡检配置异常。请核对 C 版模块和巡检专用根证书，未验证线路。", failed=True)
+        return False
+    if current == STANDBY:
+        note("备用地址与主地址相同，请独立核对。", failed=True)
+        return False
+    failed = check_routes({"主地址": current, "备用候选": STANDBY}, ctx)
+    if failed is None:
+        note("**清单未核实**。先复查数据源，不能据此判断主备线路不可用。")
+    elif len(failed) == 2:
+        note("**主备均需复核**。先核对实际网络，勿切换到异常备用。")
+    elif "主地址" in failed:
+        note("**主地址异常**。先在手机当前网络复核。仅在备用已经原机双网验收且仍可用时切换。")
+    elif failed:
+        note("**仅备用异常**。继续使用正常的 C 版，暂停推荐备用，复查备用地址。")
+    else:
+        note("**主备公开检查通过**。不代表原机登录成功。")
+    return failed == set()
 
 
 if __name__ == "__main__":

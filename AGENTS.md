@@ -15,6 +15,7 @@
 - C 只允许为 `www.googleapis.com` 和 `securetoken.googleapis.com` 选择 Google 自有服务地址。保留应用原域名与 TLS 校验。变更或出现异常时按 [Google 官方方法](https://docs.cloud.google.com/vpc/docs/configure-private-google-access) 比对最新 goog.json，排除 cloud.json 地址，使用原域名及 Google 根证书校验公开接口和响应内容。禁止自动从外部列表替换地址。直连策略命中、TLS 握手、公开接口可达和真实登录分开记录。
 - C 版修改或当前网络异常时，运行 `python -B -X utf8 check_direct.py` 核对当前主地址。加 `--monitor` 可复现[独立巡检](.github/workflows/direct.yml)，同时检查备用候选。只使用公开接口和 TLS，不登录。四份公开根证书在 `qa/gts-public-roots.pem`，仅供检查进程使用，禁止加入站点、安装包或系统信任库。更新时与 [Google Trust Services](https://pki.goog/repository/) 核对 DER 指纹。
 - 直连巡检仅授予仓库读取权限，独立于离线检查与语言包发布。清单不可核实时不接触目标。证书、地址归属或响应校验失败时停止对应探测，短暂网络错误分别复测。备用候选只供探测，不写入手机配置。云端通过后仍需在实际网络核验，切换前单独验证原机登录、游玩与重开留存。
+- 通用备用只允许一份。巡检和比较工具不能生成或安装模块。人工复核后可用 `standby.py trial` 生成独立本地验收文件，禁止放入站点、二维码或标准安装包。以同一 SHA-256 和地址分别验收原机 Wi-Fi、手机流量、换网及切回。文件或地址变化后两种网络均须重验。只有真实结果可以记入原机验收记录，模拟数据仅存临时目录。
 - 对外仅提供 `?install=compat`。已识别的旧书签只唤起 C，兼容范围见[安装页](index.html)和[回归用例](qa/installer.js)。未知或混搭参数不自动唤起。按钮、无脚本回退、保存、复制地址和二维码只指向已验证的 C 地址。不能从用户参数拼接模块地址。模块和安装页用同一 Pages 域名。历史对照结果按日期单列，不在现行说明中列作安装选项。
 - 本地交付的说明和二维码源文件在 `installer/`。修改后运行 `python -B -X utf8 package_installer.py ..` 同步上级交付目录。核对 ZIP 及本地文件。变更二维码时在原尺寸、50% 和 25% 分别解码核对安装页和小火箭目标，之后再更新测试中的已验证指纹。
 
